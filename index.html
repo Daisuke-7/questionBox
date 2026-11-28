@@ -4,23 +4,34 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>合言葉入力</title>
-  <style>
-    body { font-family: sans-serif; max-width: 640px; margin: 40px auto; padding: 0 16px; line-height: 1.6; }
-    input[type="password"] { width: 100%; padding: 10px; box-sizing: border-box; font-size: 16px; }
-    button { margin-top: 8px; padding: 10px 18px; cursor: pointer; font-size: 15px; }
-    .error-msg { color: #d32f2f; margin-top: 8px; font-size: 0.9em; }
-  </style>
+  <link rel="stylesheet" href="style.css" />
 </head>
-<body>
-  <h1>合言葉を入力してください</h1>
-  <h3>リーダーの苗字を小文字ローマ字で</h3>
-  <form id="passcode-form">
-    <input type="password" id="passcode-input" placeholder="合言葉" required />
-    <br />
-    <button type="submit">入る</button>
-    <div id="passcode-error" class="error-msg"></div>
-  </form>
+<body class="auth-page">
+  <div class="container">
+    <div class="card">
+      <h1>合言葉を入力してください</h1>
+      <br/>
 
+      <form id="passcode-form">
+        <div class="input-group">
+          <input
+            type="password"
+            id="passcode-input"
+            placeholder="リーダーの苗字を小文字ローマ字で入力 (例：tanaka)"
+            autocomplete="off"
+            required
+          />
+          <button type="button" id="toggle-pass" class="toggle-pass-btn">表示</button>
+        </div>
+
+        <button type="submit" id="submit-btn" class="btn-primary">入室</button>
+        <div id="passcode-status" class="status-msg"></div>
+        <div id="passcode-error" class="error-msg" role="alert"></div>
+      </form>
+    </div>
+  </div>
+
+  <script type="module" src="ui.js"></script>
   <script type="module">
     import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 
@@ -30,19 +41,30 @@
 
     const form = document.getElementById('passcode-form');
     const input = document.getElementById('passcode-input');
+    const submitBtn = document.getElementById('submit-btn');
+    const statusEl = document.getElementById('passcode-status');
     const errorEl = document.getElementById('passcode-error');
 
     form.addEventListener('submit', async (e) => {
       e.preventDefault();
-      errorEl.textContent = '確認中...';
+      errorEl.classList.remove('is-shown');
+      errorEl.textContent = '';
+      statusEl.textContent = '確認中...';
+      submitBtn.disabled = true;
+
       const pass = input.value.trim();
 
       const { error } = await supabase.rpc('get_questions_with_passcode', {
         input_pass: pass
       });
 
+      statusEl.textContent = '';
+
       if (error) {
-        errorEl.textContent = '合言葉が正しくありません。';
+        errorEl.textContent = '合言葉が正しくありません。もう一度お試しください。';
+        errorEl.classList.add('is-shown');
+        submitBtn.disabled = false;
+        input.focus();
         return;
       }
 

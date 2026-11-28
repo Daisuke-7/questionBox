@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>お題ページ</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div class="container">
+    <div class="nav-bar">
+      <h1>お題ページ</h1>
+      <a href="question.html" class="nav-btn">← 一覧へ戻る</a>
+    </div>
+
+    <div class="card">
+      <div id="thread-detail" class="thread-op-box">
+        <div class="empty-state">読み込み中...</div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>コメントを投稿</h2>
+      <form id="comment-form">
+        <textarea
+          id="content"
+          placeholder="このお題に対するコメントを入力してください..."
+          required
+        ></textarea>
+        <div class="textarea-footer">
+          <span id="char-count">0 文字</span>
+        </div>
+        <button type="submit" id="send-btn" class="btn-primary">コメントを送信する</button>
+      </form>
+      <br/>
+      <h2>📝 コメント一覧</h2>
+      <div id="comment-list" class="question-list">
+        <div class="empty-state">読み込み中...</div>
+      </div>
+    </div>
+  </div>
+
+  <script type="module">
+    import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
+    import { showToast } from './ui.js';
+
+    const SUPABASE_URL = 'https://isknssihihblbirzzkjp.supabase.co';
+    const SUPABASE_KEY = 'sb_publishable_dP_9Idmt5EROU8pruPrshw_tOnEeLw9';
+    const supabase = createClient(SUPABASE_URL, SUPABASE_KEY);
+
+    const params = new URLSearchParams(window.location.search);
+    const threadId = Number(params.get('id'));
+
+    const detailEl = document.getElementById('thread-detail');
+    const commentForm = document.getElementById('comment-form');
+    const contentInput = document.getElementById('content');
+    const charCount = document.getElementById('char-count');
+    const sendBtn = document.getElementById('send-btn');
+    const commentListEl = document.getElementById('comment-list');
+
+    async function loadThreadAndComments() {
+      if (!threadId || Number.isNaN(threadId)) {
+        detailEl.innerHTML = '<div class="empty-state">お題が指定されていません。</div>';
+        commentListEl.innerHTML = '';
+        return;
+      }
+
+      // 1. 該当のお題を取得
+      const { data: thread, error: qError } = await supabase
+        .from('questions')
+        .select('*')
+        .eq('id', threadId)
+        .single();
+
+      if (qError || !thread) {
+        detailEl.innerHTML = '<div class="empty-state">お題が見つかりませんでした。</div>';
+        commentListEl.innerHTML = '';
+        return;
+      }
+
+      document.title = `${thread.title || 'お題ページ'} - 質問掲示板`;
+      detailEl.innerHTML = `
+        <div class="thread-op-title">${escapeHtml(thread.title || '無題のお題')}</div>
+        <div class="question-text">${escapeHtml(thread.content)}</div>
+        <div class="question-date">${new Date(thread.created_at).toLocaleString('ja-JP')}</div>
+      `;
+
+      // 2. このお題に紐づくコメントを取得
+      commentListEl.innerHTML = '<div class="empty-state">読み込み中...</div>';
+      const { data: comments, error: cError } = await supabase
+        .from('question_comments')
+        .select('*')
+        .eq('question_id', threadId)
+        .order('created_at', { ascending: true });
+
+      if (cError) {
+        commentListEl.innerHTML = `<div class="empty-state">コメントの読み込みに失敗しました: ${escapeHtml(cError.message)}</div>`;
+        return;
+      }
+
+      if (!comments || !comments.length) {
+        commentListEl.innerHTML = '<div class="empty-state">まだコメントはありません。最初のコメントを書いてみましょう！</div>';
+        return;
+      }
+
+      commentListEl.innerHTML = comments.map((c, index) => `
+        <div class="comment-item">
+          <div class="question-text"><span class="comment-num">${index + 1}.</span>${escapeHtml(c.content)}</div>
+          <div class="question-date">${new Date(c.created_at).toLocaleString('ja-JP')}</div>
+        </div>
+      `).join('');
+    }
+
+    commentForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const text = contentInput.value.trim();
+      if (!text || !threadId || Number.isNaN(threadId)) return;
+
+      sendBtn.disabled = true;
+      sendBtn.textContent = '送信中...';
+
+      const { error } = await supabase
+        .from('question_comments')
+        .insert([{ question_id: threadId, content: text }]);
+
+      sendBtn.disabled = false;
+      sendBtn.textContent = 'コメントを送信する';
+
+      if (error) {
+        showToast('送信に失敗しました: ' + error.message);
+        return;
+      }
+
+      contentInput.value = '';
+      if (charCount) charCount.textContent = '0 文字';
+      showToast('コメントを投稿しました！');
+      await loadThreadAndComments();
+    });
+
+    function escapeHtml(str) {
+      return String(str ?? '')
+        .replaceAll('&', '&amp;')
+        .replaceAll('<', '&lt;')
+        .replaceAll('>', '&gt;')
+        .replaceAll('"', '&quot;')
+        .replaceAll("'", '&#039;');
+    }
+
+    loadThreadAndComments();
+  </script>
+</body>
+</html>

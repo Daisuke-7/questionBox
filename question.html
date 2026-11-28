@@ -3,95 +3,142 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>簡易質問箱</title>
-  <style>
-    body { font-family: sans-serif; max-width: 640px; margin: 40px auto; padding: 0 16px; line-height: 1.6; }
-    .nav-bar { display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; }
-    .back-link { text-decoration: none; color: #333; border: 1px solid #ccc; padding: 6px 12px; font-size: 13px; border-radius: 4px; }
-    .back-link:hover { background: #f2f2f2; }
-    textarea { width: 100%; height: 100px; padding: 10px; box-sizing: border-box; }
-    button { margin-top: 8px; padding: 8px 16px; cursor: pointer; }
-    .question-item { border-bottom: 1px solid #ddd; padding: 12px 0; }
-    .date { color: #666; font-size: 0.85em; }
-  </style>
+  <title>質問掲示板</title>
+  <link rel="stylesheet" href="style.css" />
 </head>
 <body>
-  <div class="nav-bar">
-    <h1>簡易質問箱</h1>
-    <a href="menu.html" class="back-link">← メニューへ戻る</a>
+  <div class="container">
+    <div class="nav-bar">
+      <h1>質問掲示板</h1>
+      <a href="menu.html" class="nav-btn">← メニューへ戻る</a>
+    </div>
+
+    <div class="card">
+      <div class="section-header">
+        <h2>📋 お題一覧</h2>
+        <button
+          type="button"
+          id="toggle-create-btn"
+          class="plus-btn"
+          aria-label="新しいお題を追加"
+          title="新しいお題を追加"
+        >＋</button>
+      </div>
+
+      <div id="create-panel" class="create-panel">
+        <form id="question-form">
+          <div class="input-group">
+            <label for="title-input" class="field-label">タイトル</label>
+            <input
+              type="text"
+              id="title-input"
+              placeholder="お題のタイトルを入力してください"
+              required
+            />
+          </div>
+
+          <label for="content" class="field-label">メッセージ</label>
+          <textarea
+            id="content"
+            placeholder="最初の質問や話題を入力してください..."
+            required
+          ></textarea>
+          <div class="textarea-footer">
+            <span id="char-count">0 文字</span>
+          </div>
+          <button type="submit" id="send-btn" class="btn-primary">お題を作成する</button>
+        </form>
+      </div>
+
+      <div id="question-list" class="question-list">
+        <div class="empty-state">読み込み中...</div>
+      </div>
+    </div>
   </div>
-
-  <h2>質問を入力してください</h2>
-  <form id="question-form">
-    <textarea id="content" placeholder="質問を入力してください" required></textarea>
-    <br />
-    <button type="submit">送信する</button>
-  </form>
-
-  <h2>届いた質問</h2>
-  <div id="question-list">読み込み中...</div>
 
   <script type="module">
     import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
+    import { showToast } from './ui.js';
 
     const SUPABASE_URL = 'https://isknssihihblbirzzkjp.supabase.co';
     const SUPABASE_KEY = 'sb_publishable_dP_9Idmt5EROU8pruPrshw_tOnEeLw9';
     const supabase = createClient(SUPABASE_URL, SUPABASE_KEY);
 
-    const currentPasscode = sessionStorage.getItem('family_passcode');
-    if (!currentPasscode) {
-      window.location.href = 'index.html';
-    }
-
+    const toggleCreateBtn = document.getElementById('toggle-create-btn');
+    const createPanel = document.getElementById('create-panel');
     const form = document.getElementById('question-form');
+    const titleInput = document.getElementById('title-input');
     const contentInput = document.getElementById('content');
+    const charCount = document.getElementById('char-count');
+    const sendBtn = document.getElementById('send-btn');
     const listEl = document.getElementById('question-list');
 
+    toggleCreateBtn.addEventListener('click', () => {
+      const isOpen = createPanel.classList.toggle('is-open');
+      toggleCreateBtn.classList.toggle('is-open', isOpen);
+      if (isOpen) {
+        titleInput.focus();
+      }
+    });
+
     async function loadQuestions() {
-      listEl.textContent = '読み込み中...';
-      const { data, error } = await supabase.rpc('get_questions_with_passcode', {
-        input_pass: currentPasscode
-      });
+      listEl.innerHTML = '<div class="empty-state">読み込み中...</div>';
+      const { data, error } = await supabase
+        .from('questions')
+        .select('*')
+        .order('created_at', { ascending: false });
 
       if (error) {
-        listEl.textContent = '読み込みに失敗しました: ' + error.message;
+        listEl.innerHTML = `<div class="empty-state">読み込みに失敗しました: ${escapeHtml(error.message)}</div>`;
         return;
       }
 
       if (!data || !data.length) {
-        listEl.textContent = 'まだ質問はありません。';
+        listEl.innerHTML = '<div class="empty-state">まだお題はありません。右上の「＋」から作成してみましょう！</div>';
         return;
       }
 
       listEl.innerHTML = data.map((item) => `
-        <div class="question-item">
-          <div>${escapeHtml(item.content)}</div>
-          <div class="date">${new Date(item.created_at).toLocaleString('ja-JP')}</div>
-        </div>
+        <a href="thread.html?id=${encodeURIComponent(item.id)}" class="thread-link">
+          <div class="thread-title">${escapeHtml(item.title || '無題のお題')}</div>
+          <div class="thread-preview">${escapeHtml(item.content)}</div>
+          <div class="question-date">${new Date(item.created_at).toLocaleString('ja-JP')}</div>
+        </a>
       `).join('');
     }
 
     form.addEventListener('submit', async (e) => {
       e.preventDefault();
+      const title = titleInput.value.trim();
       const text = contentInput.value.trim();
-      if (!text) return;
+      if (!title || !text) return;
 
-      const { error } = await supabase.rpc('insert_question_with_passcode', {
-        input_pass: currentPasscode,
-        input_content: text
-      });
+      sendBtn.disabled = true;
+      sendBtn.textContent = '作成中...';
+
+      const { error } = await supabase
+        .from('questions')
+        .insert([{ title, content: text }]);
+
+      sendBtn.disabled = false;
+      sendBtn.textContent = 'お題を作成する';
 
       if (error) {
-        alert('送信に失敗しました: ' + error.message);
+        showToast('作成に失敗しました: ' + error.message);
         return;
       }
 
+      titleInput.value = '';
       contentInput.value = '';
+      if (charCount) charCount.textContent = '0 文字';
+      createPanel.classList.remove('is-open');
+      toggleCreateBtn.classList.remove('is-open');
+      showToast('新しいお題を作成しました！');
       await loadQuestions();
     });
 
     function escapeHtml(str) {
-      return str
+      return String(str ?? '')
         .replaceAll('&', '&amp;')
         .replaceAll('<', '&lt;')
         .replaceAll('>', '&gt;')
@@ -99,9 +146,7 @@
         .replaceAll("'", '&#039;');
     }
 
-    if (currentPasscode) {
-      loadQuestions();
-    }
+    loadQuestions();
   </script>
 </body>
 </html>
