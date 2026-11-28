@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>メニュー</title>
+  <style>
+    body { font-family: sans-serif; max-width: 640px; margin: 40px auto; padding: 0 16px; line-height: 1.6; }
+    .nav-bar { display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; }
+    .back-btn { background: none; border: 1px solid #ccc; padding: 6px 12px; font-size: 13px; cursor: pointer; }
+    .menu-grid { display: flex; flex-direction: column; gap: 12px; margin-top: 16px; }
+    .menu-link { display: block; text-decoration: none; color: inherit; padding: 16px; border: 1px solid #ccc; border-radius: 6px; background: #f9f9f9; font-weight: bold; }
+    .menu-link:hover { background: #efefef; }
+    .menu-disabled { padding: 16px; border: 1px solid #eee; border-radius: 6px; color: #999; background: #fafafa; }
+  </style>
+</head>
+<body>
+  <div class="nav-bar">
+    <h1>メニュー</h1>
+    <button type="button" id="logout-btn" class="back-btn">ログアウト</button>
+  </div>
+  <p>利用したい機能を選んでください。</p>
+
+  <div class="menu-grid">
+    <a href="question.html" class="menu-link"> 質問箱</a>
+    <!-- 将来機能を追加するときはここにリンクやボタンを増やします -->
+     <div>　<div>
+     <div>そのうち他機能も作る必要が出てくる気がするので・・・<div>
+    <div class="menu-disabled">新機能？</div>
+    <div class="menu-disabled">（準備中）</div>
+    <div class="menu-disabled">To Be Continue...</div>
+  </div>
+
+  <script>
+    const pass = sessionStorage.getItem('family_passcode');
+    if (!pass) {
+      window.location.href = 'index.html';
+    }
+
+    document.getElementById('logout-btn').addEventListener('click', () => {
+      sessionStorage.removeItem('family_passcode');
+      window.location.href = 'index.html';
+    });
+  </script>
+</body>
+</html>
