@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Tetris</title>
+  <link rel="stylesheet" href="tetris.css" />
+</head>
+<body>
+  <div class="app">
+    <header class="top-bar">
+      <a href="menu.html" class="pause-btn" style="display: flex; align-items: center; text-decoration: none;">← メニュー</a>
+      <div class="stat-box">
+        <span class="stat-label">SCORE</span>
+        <span class="stat-value" id="score">0</span>
+      </div>
+      <div class="stat-box">
+        <span class="stat-label">LINES</span>
+        <span class="stat-value" id="lines">0</span>
+      </div>
+      <div class="stat-box">
+        <span class="stat-label">LEVEL</span>
+        <span class="stat-value" id="level">1</span>
+      </div>
+      <button type="button" class="pause-btn" id="pauseBtn" aria-label="一時停止">PAUSE</button>
+    </header>
+
+    <main class="game-area">
+      <div class="board-wrapper">
+        <canvas id="board" width="300" height="600"></canvas>
+        <div class="overlay" id="overlay">
+          <div class="overlay-card">
+            <h1 class="overlay-title" id="overlayTitle">TETRIS</h1>
+            <p class="overlay-desc" id="overlayDesc">スマホボタンまたはキーボードで操作できます</p>
+            <p class="overlay-final" id="overlayFinal" hidden></p>
+            <button type="button" class="primary-btn" id="startBtn">START</button>
+          </div>
+        </div>
+      </div>
+
+      <aside class="side-panel">
+        <div class="next-box">
+          <span class="stat-label">NEXT</span>
+          <canvas id="next" width="96" height="96"></canvas>
+        </div>
+        <div class="help-box">
+          <p><strong>PC操作</strong></p>
+          <p>← → : 移動</p>
+          <p>↓ : 落下</p>
+          <p>↑ : 回転</p>
+          <p>Space : 一気落下</p>
+          <p>P : 一時停止</p>
+        </div>
+      </aside>
+    </main>
+
+    <footer class="controls" aria-label="操作ボタン">
+      <div class="control-row">
+        <button type="button" class="ctrl-btn" id="btnLeft" aria-label="左へ移動">◀</button>
+        <button type="button" class="ctrl-btn" id="btnDown" aria-label="下へ移動">▼</button>
+        <button type="button" class="ctrl-btn" id="btnRight" aria-label="右へ移動">▶</button>
+      </div>
+      <div class="control-row">
+        <button type="button" class="ctrl-btn action-drop" id="btnHardDrop" aria-label="一気に落下">⏬ 落下</button>
+        <button type="button" class="ctrl-btn action-rotate" id="btnRotate" aria-label="回転">↻ 回転</button>
+      </div>
+    </footer>
+  </div>
+
+  <script>
+    const pass = sessionStorage.getItem('family_passcode');
+    if (!pass) {
+      window.location.href = 'index.html';
+    }
+  </script>
+  <script src="tetris.js"></script>
+</body>
+</html>
