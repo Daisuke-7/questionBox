@@ -52,16 +52,10 @@
   </div>
 
   <script type="module" src="ui.js"></script>
-  <script>
-    const pass = sessionStorage.getItem('family_passcode');
-    if (!pass) {
-      window.location.href = 'index.html';
-    }
-
-    document.getElementById('logout-btn').addEventListener('click', () => {
-      sessionStorage.removeItem('family_passcode');
-      window.location.href = 'index.html';
-    });
+  <script type="module">
+    import { requireLogin, logout } from './auth.js';
+    requireLogin();
+    document.getElementById('logout-btn').addEventListener('click', logout);
   </script>
 </body>
 </html>

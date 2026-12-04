@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>新規登録</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body class="auth-page">
+  <div class="container">
+    <div class="card">
+      <h1>新規登録</h1>
+      <br/>
+
+      <form id="signup-form">
+        <label for="email-input" class="field-label">メールアドレス</label>
+        <div class="input-group">
+          <input type="email" id="email-input" autocomplete="email" required />
+        </div>
+
+        <label for="passcode-input" class="field-label">パスワード（8文字以上）</label>
+        <div class="input-group">
+          <input type="password" id="passcode-input" autocomplete="new-password" minlength="8" required />
+          <button type="button" id="toggle-pass" class="toggle-pass-btn">表示</button>
+        </div>
+
+        <label for="invite-input" class="field-label">招待コード</label>
+        <div class="input-group">
+          <input type="text" id="invite-input" autocomplete="off" required />
+        </div>
+
+        <button type="submit" id="submit-btn" class="btn-primary">登録する</button>
+        <div id="status" class="status-msg"></div>
+        <div id="error" class="error-msg" role="alert"></div>
+      </form>
+
+      <p class="status-msg" style="margin-top: 18px;">
+        登録済みの方は <a href="index.html">ログイン</a>
+      </p>
+    </div>
+  </div>
+
+  <script type="module" src="ui.js"></script>
+  <script type="module">
+    import { supabase } from './auth.js';
+
+    const form = document.getElementById('signup-form');
+    const emailEl = document.getElementById('email-input');
+    const passEl = document.getElementById('passcode-input');
+    const inviteEl = document.getElementById('invite-input');
+    const submitBtn = document.getElementById('submit-btn');
+    const statusEl = document.getElementById('status');
+    const errorEl = document.getElementById('error');
+
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      errorEl.classList.remove('is-shown');
+      errorEl.textContent = '';
+      statusEl.textContent = '登録中...';
+      submitBtn.disabled = true;
+
+      const { data, error } = await supabase.auth.signUp({
+        email: emailEl.value.trim(),
+        password: passEl.value,
+        options: { data: { invite_code: inviteEl.value.trim() } }
+      });
+
+      statusEl.textContent = '';
+      if (error) {
+        const msg = (error.message || '').toLowerCase();
+        errorEl.textContent = msg.includes('database error')
+          ? '招待コードが正しくありません。'
+          : '登録に失敗しました: ' + error.message;
+        errorEl.classList.add('is-shown');
+        submitBtn.disabled = false;
+        return;
+      }
+
+      if (data.session) {
+        // メール確認オフの場合：そのままログイン完了
+        location.href = 'menu.html';
+      } else {
+        // メール確認オンの場合
+        statusEl.textContent = '確認メールを送りました。メール内のリンクを開いてからログインしてください。';
+      }
+    });
+  </script>
+</body>
+</html>

@@ -41,12 +41,9 @@
   </div>
 
   <script type="module">
-    import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
+    import { supabase, requireLogin } from './auth.js';
     import { showToast } from './ui.js';
-
-    const SUPABASE_URL = 'https://isknssihihblbirzzkjp.supabase.co';
-    const SUPABASE_KEY = 'sb_publishable_dP_9Idmt5EROU8pruPrshw_tOnEeLw9';
-    const supabase = createClient(SUPABASE_URL, SUPABASE_KEY);
+    await requireLogin();
 
     const params = new URLSearchParams(window.location.search);
     const threadId = Number(params.get('id'));

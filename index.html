@@ -3,47 +3,52 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>合言葉入力</title>
+  <title>ログイン</title>
   <link rel="stylesheet" href="style.css" />
 </head>
 <body class="auth-page">
   <div class="container">
     <div class="card">
-      <h1>合言葉を入力してください</h1>
+      <h1>ログイン</h1>
       <br/>
 
-      <form id="passcode-form">
+      <form id="login-form">
+        <label for="email-input" class="field-label">メールアドレス</label>
         <div class="input-group">
-          <input
-            type="password"
-            id="passcode-input"
-            placeholder="リーダーの苗字を小文字ローマ字で入力 (例：tanaka)"
-            autocomplete="off"
-            required
-          />
+          <input type="email" id="email-input" autocomplete="email" required />
+        </div>
+
+        <label for="passcode-input" class="field-label">パスワード</label>
+        <div class="input-group">
+          <input type="password" id="passcode-input" autocomplete="current-password" required />
           <button type="button" id="toggle-pass" class="toggle-pass-btn">表示</button>
         </div>
 
-        <button type="submit" id="submit-btn" class="btn-primary">入室</button>
-        <div id="passcode-status" class="status-msg"></div>
-        <div id="passcode-error" class="error-msg" role="alert"></div>
+        <button type="submit" id="submit-btn" class="btn-primary">ログイン</button>
+        <div id="status" class="status-msg"></div>
+        <div id="error" class="error-msg" role="alert"></div>
       </form>
+
+      <p class="status-msg" style="margin-top: 18px;">
+        アカウントがない方は <a href="signup.html">新規登録</a>
+      </p>
     </div>
   </div>
 
   <script type="module" src="ui.js"></script>
   <script type="module">
-    import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
+    import { supabase } from './auth.js';
 
-    const SUPABASE_URL = 'https://isknssihihblbirzzkjp.supabase.co';
-    const SUPABASE_KEY = 'sb_publishable_dP_9Idmt5EROU8pruPrshw_tOnEeLw9';
-    const supabase = createClient(SUPABASE_URL, SUPABASE_KEY);
+    // すでにログイン済みならメニューへ
+    const { data: { session } } = await supabase.auth.getSession();
+    if (session) location.replace('menu.html');
 
-    const form = document.getElementById('passcode-form');
-    const input = document.getElementById('passcode-input');
+    const form = document.getElementById('login-form');
+    const emailEl = document.getElementById('email-input');
+    const passEl = document.getElementById('passcode-input');
     const submitBtn = document.getElementById('submit-btn');
-    const statusEl = document.getElementById('passcode-status');
-    const errorEl = document.getElementById('passcode-error');
+    const statusEl = document.getElementById('status');
+    const errorEl = document.getElementById('error');
 
     form.addEventListener('submit', async (e) => {
       e.preventDefault();
@@ -52,24 +57,19 @@
       statusEl.textContent = '確認中...';
       submitBtn.disabled = true;
 
-      const pass = input.value.trim();
-
-      const { error } = await supabase.rpc('get_questions_with_passcode', {
-        input_pass: pass
+      const { error } = await supabase.auth.signInWithPassword({
+        email: emailEl.value.trim(),
+        password: passEl.value
       });
 
       statusEl.textContent = '';
-
       if (error) {
-        errorEl.textContent = '合言葉が正しくありません。もう一度お試しください。';
+        errorEl.textContent = 'メールアドレスまたはパスワードが正しくありません。';
         errorEl.classList.add('is-shown');
         submitBtn.disabled = false;
-        input.focus();
         return;
       }
-
-      sessionStorage.setItem('family_passcode', pass);
-      window.location.href = 'menu.html';
+      location.href = 'menu.html';
     });
   </script>
 </body>

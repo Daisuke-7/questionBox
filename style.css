@@ -127,6 +127,7 @@ h2 {
 
 input[type="password"],
 input[type="text"],
+input[type="email"],
 textarea {
   width: 100%;
   padding: 14px 16px;
