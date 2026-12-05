@@ -25,6 +25,25 @@
         <button type="submit" id="save-btn" class="btn-primary">保存する</button>
       </form>
     </div>
+
+    <div class="card">
+      <h2>パスワードの変更</h2>
+      <form id="password-form">
+        <label for="passcode-input" class="field-label">新しいパスワード（8文字以上）</label>
+        <div class="input-group">
+          <input type="password" id="passcode-input" autocomplete="new-password" minlength="8" required />
+          <button type="button" id="toggle-pass" class="toggle-pass-btn">表示</button>
+        </div>
+
+        <label for="password-confirm" class="field-label">新しいパスワード（確認）</label>
+        <div class="input-group">
+          <input type="password" id="password-confirm" autocomplete="new-password" minlength="8" required />
+        </div>
+
+        <button type="submit" id="pw-btn" class="btn-primary">パスワードを変更する</button>
+        <div id="pw-error" class="error-msg" role="alert"></div>
+      </form>
+    </div>
   </div>
 
   <script type="module" src="ui.js"></script>
@@ -61,6 +80,49 @@
       }
       input.value = nickname;
       showToast('ニックネームを保存しました！');
+    });
+
+    // パスワード変更
+    const pwForm = document.getElementById('password-form');
+    const pwInput = document.getElementById('passcode-input');
+    const pwConfirm = document.getElementById('password-confirm');
+    const pwBtn = document.getElementById('pw-btn');
+    const pwError = document.getElementById('pw-error');
+
+    function showPwError(msg) {
+      pwError.textContent = msg;
+      pwError.classList.remove('is-shown');
+      void pwError.offsetWidth;
+      pwError.classList.add('is-shown');
+    }
+
+    pwForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      pwError.classList.remove('is-shown');
+      pwError.textContent = '';
+
+      if (pwInput.value.length < 8) {
+        showPwError('パスワードは8文字以上にしてください。');
+        return;
+      }
+      if (pwInput.value !== pwConfirm.value) {
+        showPwError('確認用のパスワードが一致しません。');
+        return;
+      }
+
+      pwBtn.disabled = true;
+      pwBtn.textContent = '変更中...';
+      const { error } = await supabase.auth.updateUser({ password: pwInput.value });
+      pwBtn.disabled = false;
+      pwBtn.textContent = 'パスワードを変更する';
+
+      if (error) {
+        showPwError('変更に失敗しました: ' + error.message);
+        return;
+      }
+      pwInput.value = '';
+      pwConfirm.value = '';
+      showToast('パスワードを変更しました！');
     });
   </script>
 </body>

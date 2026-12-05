@@ -31,10 +31,10 @@
           <span id="char-count">0 文字</span>
         </div>
         <label class="name-toggle">
-            <input type="checkbox" id="show-name" />
-            <span>ニックネームを表示する<small id="name-hint"></small></span>
-          </label>
-          <button type="submit" id="send-btn" class="btn-primary">コメントを送信する</button>
+          <input type="checkbox" id="show-name" />
+          <span>ニックネームを表示する<small id="name-hint"></small></span>
+        </label>
+        <button type="submit" id="send-btn" class="btn-primary">コメントを送信する</button>
       </form>
       <br/>
       <h2>コメント一覧</h2>
@@ -47,7 +47,8 @@
   <script type="module">
     import { supabase, requireLogin, setupNameToggle } from './auth.js';
     import { showToast } from './ui.js';
-    await requireLogin();
+    const session = await requireLogin();
+    const myId = session?.user.id;
     const isNameShown = await setupNameToggle();
 
     const params = new URLSearchParams(window.location.search);
@@ -60,6 +61,71 @@
     const sendBtn = document.getElementById('send-btn');
     const commentListEl = document.getElementById('comment-list');
 
+    let thread = null;
+    let comments = [];
+    let editingKey = null; // 'thread' または 'c:<コメントID>'
+
+    const fmt = (v) => new Date(v).toLocaleString('ja-JP');
+    const isMine = (row) => Boolean(myId) && row.user_id === myId;
+
+    const metaHtml = (row) => `
+      <div class="question-date"><span class="author-name">${escapeHtml(row.author_name || '匿名')}</span>${fmt(row.created_at)}${row.edited_at ? '（編集済み）' : ''}</div>`;
+
+    const actionsHtml = (editAct, delAct, id = '') => `
+      <div class="post-actions">
+        <button type="button" class="mini-btn" data-act="${editAct}" data-id="${escapeHtml(id)}">編集</button>
+        <button type="button" class="mini-btn mini-danger" data-act="${delAct}" data-id="${escapeHtml(id)}">削除</button>
+      </div>`;
+
+    function renderThread() {
+      document.title = `${thread.title || 'お題ページ'} - 質問掲示板`;
+
+      if (editingKey === 'thread') {
+        detailEl.innerHTML = `
+          <label for="edit-title" class="field-label">タイトル</label>
+          <div class="input-group"><input type="text" id="edit-title" value="${escapeHtml(thread.title)}" /></div>
+          <label for="edit-content" class="field-label">メッセージ</label>
+          <textarea id="edit-content">${escapeHtml(thread.content)}</textarea>
+          <div class="edit-actions">
+            <button type="button" class="mini-btn mini-primary" data-act="save-thread">保存</button>
+            <button type="button" class="mini-btn" data-act="cancel">キャンセル</button>
+          </div>`;
+        return;
+      }
+
+      detailEl.innerHTML = `
+        <div class="thread-op-title">${escapeHtml(thread.title || '無題のお題')}</div>
+        <div class="question-text">${escapeHtml(thread.content)}</div>
+        ${metaHtml(thread)}
+        ${isMine(thread) ? actionsHtml('edit-thread', 'delete-thread') : ''}`;
+    }
+
+    function renderComments() {
+      if (!comments.length) {
+        commentListEl.innerHTML = '<div class="empty-state">まだコメントはありません。最初のコメントを書いてみましょう！</div>';
+        return;
+      }
+
+      commentListEl.innerHTML = comments.map((c, index) => {
+        if (editingKey === `c:${c.id}`) {
+          return `
+            <div class="comment-item">
+              <textarea id="edit-comment-content">${escapeHtml(c.content)}</textarea>
+              <div class="edit-actions">
+                <button type="button" class="mini-btn mini-primary" data-act="save-comment" data-id="${escapeHtml(c.id)}">保存</button>
+                <button type="button" class="mini-btn" data-act="cancel">キャンセル</button>
+              </div>
+            </div>`;
+        }
+        return `
+          <div class="comment-item">
+            <div class="question-text"><span class="comment-num">${index + 1}.</span>${escapeHtml(c.content)}</div>
+            ${metaHtml(c)}
+            ${isMine(c) ? actionsHtml('edit-comment', 'delete-comment', c.id) : ''}
+          </div>`;
+      }).join('');
+    }
+
     async function loadThreadAndComments() {
       if (!threadId || Number.isNaN(threadId)) {
         detailEl.innerHTML = '<div class="empty-state">お題が指定されていません。</div>';
@@ -67,51 +133,139 @@
         return;
       }
 
-      // 1. 該当のお題を取得
-      const { data: thread, error: qError } = await supabase
+      const { data: t, error: qError } = await supabase
         .from('questions')
         .select('*')
         .eq('id', threadId)
         .single();
 
-      if (qError || !thread) {
+      if (qError || !t) {
         detailEl.innerHTML = '<div class="empty-state">お題が見つかりませんでした。</div>';
         commentListEl.innerHTML = '';
         return;
       }
+      thread = t;
 
-      document.title = `${thread.title || 'お題ページ'} - 質問掲示板`;
-      detailEl.innerHTML = `
-        <div class="thread-op-title">${escapeHtml(thread.title || '無題のお題')}</div>
-        <div class="question-text">${escapeHtml(thread.content)}</div>
-        <div class="question-date"><span class="author-name">${escapeHtml(thread.author_name || '匿名')}</span>${new Date(thread.created_at).toLocaleString('ja-JP')}</div>
-      `;
-
-      // 2. このお題に紐づくコメントを取得
-      commentListEl.innerHTML = '<div class="empty-state">読み込み中...</div>';
-      const { data: comments, error: cError } = await supabase
+      const { data: cs, error: cError } = await supabase
         .from('question_comments')
         .select('*')
         .eq('question_id', threadId)
         .order('created_at', { ascending: true });
 
       if (cError) {
+        renderThread();
         commentListEl.innerHTML = `<div class="empty-state">コメントの読み込みに失敗しました: ${escapeHtml(cError.message)}</div>`;
         return;
       }
+      comments = cs || [];
+      editingKey = null;
+      renderThread();
+      renderComments();
+    }
 
-      if (!comments || !comments.length) {
-        commentListEl.innerHTML = '<div class="empty-state">まだコメントはありません。最初のコメントを書いてみましょう！</div>';
+    const findComment = (id) => comments.find((c) => String(c.id) === id);
+
+    async function handleAction(e) {
+      const btn = e.target.closest('[data-act]');
+      if (!btn) return;
+      const act = btn.dataset.act;
+      const id = btn.dataset.id;
+
+      if (act === 'edit-thread') {
+        editingKey = 'thread';
+        renderThread();
+        renderComments();
+        return;
+      }
+      if (act === 'edit-comment') {
+        editingKey = `c:${id}`;
+        renderThread();
+        renderComments();
+        return;
+      }
+      if (act === 'cancel') {
+        editingKey = null;
+        renderThread();
+        renderComments();
         return;
       }
 
-      commentListEl.innerHTML = comments.map((c, index) => `
-        <div class="comment-item">
-          <div class="question-text"><span class="comment-num">${index + 1}.</span>${escapeHtml(c.content)}</div>
-          <div class="question-date"><span class="author-name">${escapeHtml(c.author_name || '匿名')}</span>${new Date(c.created_at).toLocaleString('ja-JP')}</div>
-        </div>
-      `).join('');
+      if (act === 'save-thread') {
+        const title = document.getElementById('edit-title').value.trim();
+        const content = document.getElementById('edit-content').value.trim();
+        if (!title || !content) { showToast('タイトルとメッセージを入力してください'); return; }
+        btn.disabled = true;
+        const { data, error } = await supabase
+          .from('questions').update({ title, content }).eq('id', thread.id).select();
+        if (error || !data?.length) {
+          showToast('保存に失敗しました' + (error ? ': ' + error.message : ''));
+          btn.disabled = false;
+          return;
+        }
+        thread = data[0];
+        editingKey = null;
+        renderThread();
+        showToast('お題を更新しました');
+        return;
+      }
+
+      if (act === 'save-comment') {
+        const target = findComment(id);
+        const content = document.getElementById('edit-comment-content').value.trim();
+        if (!target || !content) { showToast('コメントを入力してください'); return; }
+        btn.disabled = true;
+        const { data, error } = await supabase
+          .from('question_comments').update({ content }).eq('id', target.id).select();
+        if (error || !data?.length) {
+          showToast('保存に失敗しました' + (error ? ': ' + error.message : ''));
+          btn.disabled = false;
+          return;
+        }
+        comments = comments.map((c) => (String(c.id) === id ? data[0] : c));
+        editingKey = null;
+        renderComments();
+        showToast('コメントを更新しました');
+        return;
+      }
+
+      if (act === 'delete-thread') {
+        if (comments.some((c) => c.user_id !== myId)) {
+          showToast('他の人のコメントがあるため、このお題は削除できません');
+          return;
+        }
+        if (!confirm('このお題を削除しますか？（元に戻せません）')) return;
+        btn.disabled = true;
+        const { data, error } = await supabase
+          .from('questions').delete().eq('id', thread.id).select();
+        if (error || !data?.length) {
+          showToast('削除に失敗しました' + (error ? ': ' + error.message : ''));
+          btn.disabled = false;
+          return;
+        }
+        location.href = 'question.html';
+        return;
+      }
+
+      if (act === 'delete-comment') {
+        const target = findComment(id);
+        if (!target) return;
+        if (!confirm('このコメントを削除しますか？（元に戻せません）')) return;
+        btn.disabled = true;
+        const { data, error } = await supabase
+          .from('question_comments').delete().eq('id', target.id).select();
+        if (error || !data?.length) {
+          showToast('削除に失敗しました' + (error ? ': ' + error.message : ''));
+          btn.disabled = false;
+          return;
+        }
+        comments = comments.filter((c) => String(c.id) !== id);
+        renderComments();
+        showToast('コメントを削除しました');
+      }
     }
+
+    detailEl.addEventListener('click', handleAction);
+    commentListEl.addEventListener('click', handleAction);
 
     commentForm.addEventListener('submit', async (e) => {
       e.preventDefault();

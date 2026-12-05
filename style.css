@@ -555,3 +555,61 @@ textarea {
   margin-left: 6px;
   font-size: 0.78rem;
 }
+
+/* 編集・削除ボタン */
+.post-actions,
+.edit-actions {
+  display: flex;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.edit-actions {
+  margin-top: 8px;
+}
+
+.mini-btn {
+  padding: 5px 12px;
+  font-size: 0.8rem;
+  font-weight: 500;
+  font-family: inherit;
+  color: var(--text-sub);
+  background: var(--card-bg);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.mini-btn:hover:not(:disabled) {
+  color: var(--text-main);
+  border-color: #cbd5e1;
+}
+
+.mini-btn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.mini-danger {
+  color: var(--danger);
+  border-color: var(--danger-border);
+}
+
+.mini-danger:hover:not(:disabled) {
+  color: var(--danger);
+  background: var(--danger-bg);
+  border-color: var(--danger);
+}
+
+.mini-primary {
+  color: #ffffff;
+  background: var(--primary);
+  border-color: var(--primary);
+}
+
+.mini-primary:hover:not(:disabled) {
+  color: #ffffff;
+  background: var(--primary-hover);
+  border-color: var(--primary-hover);
+}
