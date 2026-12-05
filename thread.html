@@ -30,7 +30,11 @@
         <div class="textarea-footer">
           <span id="char-count">0 文字</span>
         </div>
-        <button type="submit" id="send-btn" class="btn-primary">コメントを送信する</button>
+        <label class="name-toggle">
+            <input type="checkbox" id="show-name" />
+            <span>ニックネームを表示する<small id="name-hint"></small></span>
+          </label>
+          <button type="submit" id="send-btn" class="btn-primary">コメントを送信する</button>
       </form>
       <br/>
       <h2>コメント一覧</h2>
@@ -41,9 +45,10 @@
   </div>
 
   <script type="module">
-    import { supabase, requireLogin } from './auth.js';
+    import { supabase, requireLogin, setupNameToggle } from './auth.js';
     import { showToast } from './ui.js';
     await requireLogin();
+    const isNameShown = await setupNameToggle();
 
     const params = new URLSearchParams(window.location.search);
     const threadId = Number(params.get('id'));
@@ -79,7 +84,7 @@
       detailEl.innerHTML = `
         <div class="thread-op-title">${escapeHtml(thread.title || '無題のお題')}</div>
         <div class="question-text">${escapeHtml(thread.content)}</div>
-        <div class="question-date">${new Date(thread.created_at).toLocaleString('ja-JP')}</div>
+        <div class="question-date"><span class="author-name">${escapeHtml(thread.author_name || '匿名')}</span>${new Date(thread.created_at).toLocaleString('ja-JP')}</div>
       `;
 
       // 2. このお題に紐づくコメントを取得
@@ -103,7 +108,7 @@
       commentListEl.innerHTML = comments.map((c, index) => `
         <div class="comment-item">
           <div class="question-text"><span class="comment-num">${index + 1}.</span>${escapeHtml(c.content)}</div>
-          <div class="question-date">${new Date(c.created_at).toLocaleString('ja-JP')}</div>
+          <div class="question-date"><span class="author-name">${escapeHtml(c.author_name || '匿名')}</span>${new Date(c.created_at).toLocaleString('ja-JP')}</div>
         </div>
       `).join('');
     }
@@ -118,7 +123,7 @@
 
       const { error } = await supabase
         .from('question_comments')
-        .insert([{ question_id: threadId, content: text }]);
+        .insert([{ question_id: threadId, content: text, show_name: isNameShown() }]);
 
       sendBtn.disabled = false;
       sendBtn.textContent = 'コメントを送信する';

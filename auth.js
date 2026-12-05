@@ -19,3 +19,31 @@ export async function logout() {
   await supabase.auth.signOut();
   location.replace('index.html');
 }
+
+// 自分のニックネームを取得（未設定ならnull）
+export async function getMyNickname() {
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) return null;
+  const { data } = await supabase
+    .from('profiles')
+    .select('nickname')
+    .eq('id', user.id)
+    .maybeSingle();
+  return data?.nickname ?? null;
+}
+
+// 送信ボタン近くの「ニックネームを表示する」トグルを初期化。
+// 戻り値：現在トグルがONかどうかを返す関数
+export async function setupNameToggle() {
+  const box = document.getElementById('show-name');
+  const hint = document.getElementById('name-hint');
+  const nick = await getMyNickname();
+  if (!nick) {
+    box.checked = false;
+    box.disabled = true;
+    hint.innerHTML = '（<a href="profile.html">プロフィール</a>でニックネームを設定すると使えます）';
+  } else {
+    hint.textContent = `（オフ＝匿名 / オン＝「${nick}」）`;
+  }
+  return () => box.checked && !box.disabled;
+}

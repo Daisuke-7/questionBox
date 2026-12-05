@@ -46,6 +46,10 @@
           <div class="textarea-footer">
             <span id="char-count">0 文字</span>
           </div>
+          <label class="name-toggle">
+            <input type="checkbox" id="show-name" />
+            <span>ニックネームを表示する<small id="name-hint"></small></span>
+          </label>
           <button type="submit" id="send-btn" class="btn-primary">お題を作成する</button>
         </form>
       </div>
@@ -57,9 +61,10 @@
   </div>
 
   <script type="module">
-    import { supabase, requireLogin } from './auth.js';
+    import { supabase, requireLogin, setupNameToggle } from './auth.js';
     import { showToast } from './ui.js';
     await requireLogin();
+    const isNameShown = await setupNameToggle();
 
     const toggleCreateBtn = document.getElementById('toggle-create-btn');
     const createPanel = document.getElementById('create-panel');
@@ -99,7 +104,7 @@
         <a href="thread.html?id=${encodeURIComponent(item.id)}" class="thread-link">
           <div class="thread-title">${escapeHtml(item.title || '無題のお題')}</div>
           <div class="thread-preview">${escapeHtml(item.content)}</div>
-          <div class="question-date">${new Date(item.created_at).toLocaleString('ja-JP')}</div>
+          <div class="question-date"><span class="author-name">${escapeHtml(item.author_name || '匿名')}</span>${new Date(item.created_at).toLocaleString('ja-JP')}</div>
         </a>
       `).join('');
     }
@@ -115,7 +120,7 @@
 
       const { error } = await supabase
         .from('questions')
-        .insert([{ title, content: text }]);
+        .insert([{ title, content: text, show_name: isNameShown() }]);
 
       sendBtn.disabled = false;
       sendBtn.textContent = 'お題を作成する';

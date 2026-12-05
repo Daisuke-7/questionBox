@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>プロフィール</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div class="container">
+    <div class="nav-bar">
+      <h1>プロフィール</h1>
+      <a href="menu.html" class="nav-btn">← メニューへ戻る</a>
+    </div>
+
+    <div class="card">
+      <form id="profile-form">
+        <label for="nickname-input" class="field-label">ニックネーム（20文字まで）</label>
+        <div class="input-group">
+          <input type="text" id="nickname-input" maxlength="20" autocomplete="off" required />
+        </div>
+        <p class="status-msg" style="text-align:left; margin-bottom:16px;">
+          質問箱への投稿時に、投稿ごとに「表示する／匿名にする」を選べます。
+        </p>
+        <button type="submit" id="save-btn" class="btn-primary">保存する</button>
+      </form>
+    </div>
+  </div>
+
+  <script type="module" src="ui.js"></script>
+  <script type="module">
+    import { supabase, requireLogin, getMyNickname } from './auth.js';
+    import { showToast } from './ui.js';
+
+    const session = await requireLogin();
+    const input = document.getElementById('nickname-input');
+    const saveBtn = document.getElementById('save-btn');
+
+    if (session) {
+      input.value = (await getMyNickname()) ?? '';
+    }
+
+    document.getElementById('profile-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const nickname = input.value.trim();
+      if (!nickname || !session) return;
+
+      saveBtn.disabled = true;
+      saveBtn.textContent = '保存中...';
+
+      const { error } = await supabase
+        .from('profiles')
+        .upsert({ id: session.user.id, nickname, updated_at: new Date().toISOString() });
+
+      saveBtn.disabled = false;
+      saveBtn.textContent = '保存する';
+
+      if (error) {
+        showToast('保存に失敗しました: ' + error.message);
+        return;
+      }
+      input.value = nickname;
+      showToast('ニックネームを保存しました！');
+    });
+  </script>
+</body>
+</html>
