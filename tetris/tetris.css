@@ -278,3 +278,108 @@ body {
   gap: 6px;
   align-items: center;
 }
+
+/* ランキング */
+.secondary-btn {
+  padding: 8px 18px;
+  background: transparent;
+  color: #cbd5e1;
+  border: 1px solid #475569;
+  border-radius: 999px;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.secondary-btn:active {
+  background: #334155;
+}
+
+.overlay-rank {
+  font-size: 12px;
+  font-weight: 700;
+  color: #86efac;
+}
+
+.ranking-modal {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  background: rgba(2, 6, 23, 0.92);
+}
+
+.ranking-modal[hidden] {
+  display: none;
+}
+
+.ranking-card {
+  width: 100%;
+  max-width: 380px;
+  max-height: 90dvh;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 18px 16px;
+  background: #1e293b;
+  border: 1px solid #334155;
+  border-radius: 12px;
+}
+
+.ranking-title {
+  font-size: 18px;
+  font-weight: 900;
+  text-align: center;
+  color: #fbbf24;
+}
+
+.ranking-list {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.ranking-list li {
+  display: grid;
+  grid-template-columns: 2.4em 1fr auto;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  background: #0f172a;
+  border-radius: 8px;
+  font-size: 14px;
+}
+
+.ranking-list li.is-me {
+  background: #164e63;
+  border: 1px solid #38bdf8;
+}
+
+.ranking-list .rank-no {
+  font-weight: 800;
+  color: #94a3b8;
+  text-align: center;
+}
+
+.ranking-list .rank-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ranking-list .rank-score {
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  color: #f8fafc;
+}
+
+.ranking-list li.ranking-empty {
+  display: block;
+  text-align: center;
+  color: #94a3b8;
+}

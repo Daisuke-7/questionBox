@@ -9,7 +9,7 @@
 <body>
   <div class="app">
     <header class="top-bar">
-      <a href="..\menu.html" class="pause-btn" style="display: flex; align-items: center; text-decoration: none;">← メニュー</a>
+      <a href="../menu.html" class="pause-btn" style="display: flex; align-items: center; text-decoration: none;">← メニュー</a>
       <div class="stat-box">
         <span class="stat-label">SCORE</span>
         <span class="stat-value" id="score">0</span>
@@ -33,7 +33,9 @@
             <h1 class="overlay-title" id="overlayTitle">TETRIS</h1>
             <p class="overlay-desc" id="overlayDesc">スマホボタンまたはキーボードで操作できます</p>
             <p class="overlay-final" id="overlayFinal" hidden></p>
+            <p class="overlay-rank" id="overlayRank" hidden></p>
             <button type="button" class="primary-btn" id="startBtn">START</button>
+            <button type="button" class="secondary-btn" id="rankingBtn">🏆 ランキング</button>
           </div>
         </div>
       </div>
@@ -67,12 +69,15 @@
     </footer>
   </div>
 
-  <script>
-    const pass = sessionStorage.getItem('family_passcode');
-    if (!pass) {
-      window.location.href = 'index.html';
-    }
-  </script>
+  <div class="ranking-modal" id="rankingModal" hidden>
+    <div class="ranking-card">
+      <h2 class="ranking-title">🏆 ランキング TOP10</h2>
+      <ol class="ranking-list" id="rankingList"></ol>
+      <button type="button" class="primary-btn" id="rankingClose">閉じる</button>
+    </div>
+  </div>
+
+  <script type="module" src="ranking.js"></script>
   <script src="tetris.js"></script>
 </body>
 </html>

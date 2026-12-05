@@ -67,6 +67,7 @@
   const overlayTitle = document.getElementById("overlayTitle");
   const overlayDesc = document.getElementById("overlayDesc");
   const overlayFinal = document.getElementById("overlayFinal");
+  const overlayRank = document.getElementById("overlayRank");
   const startBtn = document.getElementById("startBtn");
 
   let board = [];
@@ -429,6 +430,7 @@
     pauseBtn.textContent = "PAUSE";
     overlay.hidden = true;
     overlayFinal.hidden = true;
+    overlayRank.hidden = true;
 
     nextType = pullFromBag();
     spawnNextPiece();
@@ -445,6 +447,7 @@
       overlayTitle.textContent = "PAUSED";
       overlayDesc.textContent = "一時停止中です";
       overlayFinal.hidden = true;
+    overlayRank.hidden = true;
       startBtn.textContent = "RESUME";
       overlay.hidden = false;
     } else {
@@ -452,6 +455,21 @@
       overlay.hidden = true;
       lastTime = performance.now();
       animationId = requestAnimationFrame(update);
+    }
+  }
+
+  async function reportScore(finalScore) {
+    overlayRank.hidden = true;
+    if (finalScore <= 0 || !window.tetrisRanking) return;
+    overlayRank.textContent = "ランキングに送信中...";
+    overlayRank.hidden = false;
+    const res = await window.tetrisRanking.submit(finalScore);
+    if (!res.ok) {
+      overlayRank.textContent = "ランキングの送信に失敗しました";
+    } else if (res.improved) {
+      overlayRank.textContent = "🎉 自己ベスト更新！ランキングに登録しました";
+    } else {
+      overlayRank.textContent = "自己ベストには届きませんでした";
     }
   }
 
@@ -463,6 +481,7 @@
     overlayFinal.textContent = `FINAL SCORE: ${score}`;
     overlayFinal.hidden = false;
     startBtn.textContent = "RETRY";
+    reportScore(score);
     overlay.hidden = false;
   }
 
