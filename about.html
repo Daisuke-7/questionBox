@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>このシステムについて</title>
+  <link rel="stylesheet" href="style.css?v=3" />
+</head>
+<body>
+  <div class="container">
+    <div class="nav-bar">
+      <h1>このシステムについて</h1>
+      <a href="menu.html" class="nav-btn">← メニューへ戻る</a>
+    </div>
+
+    <!-- 使い方 -->
+    <div class="card">
+      <h2>📖 使い方</h2>
+
+      <details class="about-details" open>
+        <summary>ログイン・新規登録</summary>
+        <ul class="about-list">
+          <li>メールアドレスとパスワードでログインします。</li>
+          <li>はじめての人は「新規登録」から、メールアドレス・パスワード（8文字以上）・招待コードを入力します。</li>
+          <li>パスワードを忘れたら、管理者に連絡してください。仮のパスワードをお知らせするので、ログイン後にプロフィール画面で自分のパスワードに変更できます。</li>
+        </ul>
+      </details>
+
+      <details class="about-details">
+        <summary>質問箱</summary>
+        <ul class="about-list">
+          <li>「＋」ボタンで、新しいお題を作れます。お題をタップすると、コメントを書けます。</li>
+          <li>送信ボタンの上のチェックで、投稿ごとに「ニックネームを表示する」か「匿名」かを選べます。初期状態は匿名です。</li>
+          <li>自分の投稿には「編集」「削除」ボタンが出ます。編集した投稿には「（編集済み）」と表示されます。</li>
+          <li>他の人のコメントが付いたお題は、削除できません。</li>
+        </ul>
+      </details>
+
+      <details class="about-details">
+        <summary>共通点探し</summary>
+        <ul class="about-list">
+          <li>「好きな食べ物は？」のような話題（お題）を作って、みんなで答えて共通点を探します。使い方は質問箱と同じです。</li>
+          <li>お題やコメントの「♡」ボタンで、いいねできます。もう一度押すと取り消せます。誰がいいねしたかは、他のメンバーには見えません。</li>
+        </ul>
+      </details>
+      
+      <details class="about-details">
+        <summary>メンバー</summary>
+        <ul class="about-list">
+          <li>プロフィールを登録した人の、アイコン・ニックネーム・職業・リーダーとの関係・メッセージを見られます。</li>
+          <li>プロフィールを書くと、あなたもメンバーページに載ります。</li>
+        </ul>
+      </details>
+
+      <details class="about-details">
+        <summary>プロフィール</summary>
+        <ul class="about-list">
+          <li>ニックネーム・職業・リーダーとの関係・メッセージ・アイコンを登録できます。ニックネームだけが必須です。</li>
+          <li>アイコンは、Icons8で選んだPNGの画像URLを貼り付けます。</li>
+          <li>パスワードの変更も、プロフィール画面からできます。</li>
+        </ul>
+      </details>
+
+      <details class="about-details">
+        <summary>テトリス</summary>
+        <ul class="about-list">
+          <li>スマホは画面のボタン、パソコンはキーボードで遊べます。</li>
+          <li>ランキングには、1人につき自己ベストが1件だけ載り、上位10人が表示されます。名前はプロフィールのニックネームです。</li>
+        </ul>
+      </details>
+
+    </div>
+
+    <!-- 注意事項 -->
+    <div class="card">
+      <h2>⚠️ 注意事項</h2>
+      <ul class="about-list">
+        <li>URLや招待コードを、関係のない人に教えないでください。</li>
+        <li>パスワードを忘れないようにしてください</li>
+        <li>パスワードを忘れた場合は開発者にお問い合わせください。新しいパスワードを発行するのでそれでログインしてください。そのあとパスワードを変更してください。</li>
+        <li>書き込みやプロフィールには個人が特定される情報は書かないでください。</li>
+        <li>匿名で投稿しても、他のメンバーには誰か分かりませんが、管理者はデータベース上で投稿者を確認できます。</li>
+        <li>容量に限りがあるため、画像のアップロードはできません。アイコンはIcons8のURLで指定します。</li>
+        <li>うまく動かないときは、リロードしたりキャッシュ削除したりしてください。それでも治らない不具合は開発者に連絡してください。</li>
+      </ul>
+    </div>
+
+    <!-- データ容量 -->
+    <div class="card">
+      <h2>📦 データ容量</h2>
+      <div class="usage-text">
+        <span><strong id="usage-used"></strong> MB 使用中</span>
+        <span class="usage-limit" id="usage-limit"></span>
+      </div>
+      <div class="usage-bar" id="usage-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100">
+        <div class="usage-fill" id="usage-fill"></div>
+      </div>
+      <p class="usage-note" id="usage-note"></p>
+      <p class="about-lead" style="margin-top:12px;">
+        データは無料のデータベース（Supabase）に保存していて、上限は500MBです。
+      </p>
+    </div>
+  </div>
+
+  <script type="module" src="ui.js"></script>
+  <script type="module">
+    import { requireLogin } from './auth.js';
+    await requireLogin();
+
+    // ============================================================
+    // ★ 更新するときは、ここだけ書き換えてください
+    // ============================================================
+    const INFO = {
+      version: 'v0.4.0',
+      dbUsedMb: 27,                  // 使用中の容量（MB）
+      dbLimitMb: 500,                // 無料枠の上限（MB）
+      usageUpdated: '2026年12月6日', // 容量を確認した日
+      changelog: [
+        {
+          version: 'v0.4.0',
+          date: '2026年12月',
+          notes: [
+            'メールアドレスとパスワードでのログイン・新規登録',
+            'プロフィール（ニックネーム・職業・リーダーとの関係・メッセージ・アイコン）',
+            '質問箱：匿名／ニックネーム表示の選択、自分の投稿の編集・削除',
+            'テトリスのランキング',
+            'メンバーページ、このページ'
+          ]
+        }
+      ]
+    };
+    // ============================================================
+
+    const esc = (s) => String(s ?? '')
+      .replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;')
+      .replaceAll('"', '&quot;').replaceAll("'", '&#039;');
+
+    const versionEl = document.getElementById('version-badge');
+    if (versionEl) versionEl.textContent = INFO.version;
+
+    const percent = Math.min(100, (INFO.dbUsedMb / INFO.dbLimitMb) * 100);
+    document.getElementById('usage-used').textContent = INFO.dbUsedMb;
+    document.getElementById('usage-limit').textContent =
+      `上限 ${INFO.dbLimitMb} MB（約 ${percent.toFixed(1)}%）`;
+    document.getElementById('usage-note').textContent =
+      `${INFO.usageUpdated}時点の数字です。`;
+    document.getElementById('usage-bar').setAttribute('aria-valuenow', percent.toFixed(1));
+
+    const fill = document.getElementById('usage-fill');
+    fill.style.width = `${percent}%`;
+    if (percent >= 90) fill.classList.add('is-danger');
+    else if (percent >= 70) fill.classList.add('is-warn');
+
+    const changelogEl = document.getElementById('changelog');
+    if (changelogEl) changelogEl.innerHTML = INFO.changelog.map((c) => `
+      <div class="changelog-item">
+        <div class="changelog-head"><strong>${esc(c.version)}</strong><span>${esc(c.date)}</span></div>
+        <ul class="about-list">${c.notes.map((n) => `<li>${esc(n)}</li>`).join('')}</ul>
+      </div>
+    `).join('');
+  </script>
+</body>
+</html>
