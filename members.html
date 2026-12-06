@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>メンバー</title>
+  <link rel="stylesheet" href="style.css?v=2" />
+</head>
+<body>
+  <div class="container">
+    <div class="nav-bar">
+      <h1>メンバー</h1>
+      <a href="menu.html" class="nav-btn">← メニューへ戻る</a>
+    </div>
+
+    <div class="card">
+      <div id="member-list" class="member-list">
+        <div class="empty-state">読み込み中...</div>
+      </div>
+    </div>
+
+    <p class="credit">アイコン: <a href="https://icons8.jp" target="_blank" rel="noopener">Icons8</a></p>
+  </div>
+
+  <script type="module" src="ui.js"></script>
+  <script type="module">
+    import { supabase, requireLogin } from './auth.js';
+    await requireLogin();
+
+    const listEl = document.getElementById('member-list');
+    const ICON_PATTERN = /^https:\/\/([a-z0-9-]+\.)?icons8\.(com|jp)\//i;
+
+    function escapeHtml(str) {
+      return String(str ?? '')
+        .replaceAll('&', '&amp;')
+        .replaceAll('<', '&lt;')
+        .replaceAll('>', '&gt;')
+        .replaceAll('"', '&quot;')
+        .replaceAll("'", '&#039;');
+    }
+
+    const fieldHtml = (label, value) => `
+      <div class="member-field">
+        <dt>${label}</dt>
+        ${value
+          ? `<dd>${escapeHtml(value)}</dd>`
+          : '<dd class="is-empty">未設定</dd>'}
+      </div>`;
+
+    const avatarHtml = (url) => ICON_PATTERN.test(url || '')
+      ? `<img class="avatar" src="${escapeHtml(url)}" alt="" loading="lazy" referrerpolicy="no-referrer" />`
+      : '<div class="avatar avatar-fallback">👤</div>';
+
+    async function load() {
+      const { data, error } = await supabase.rpc('get_members');
+
+      if (error) {
+        listEl.innerHTML = `<div class="empty-state">読み込みに失敗しました: ${escapeHtml(error.message)}</div>`;
+        return;
+      }
+      if (!data || !data.length) {
+        listEl.innerHTML = '<div class="empty-state">まだプロフィールを登録した人がいません。</div>';
+        return;
+      }
+
+      listEl.innerHTML = data.map((m) => `
+        <article class="member-card${m.is_me ? ' is-me' : ''}">
+          <div class="member-head">
+            ${avatarHtml(m.icon_url)}
+            <div class="member-head-text">
+              <span class="member-label">ニックネーム</span>
+              <div class="member-name">${escapeHtml(m.nickname)}${m.is_me ? '<span class="me-badge">あなた</span>' : ''}</div>
+            </div>
+          </div>
+          <dl class="member-fields">
+            ${fieldHtml('職業', m.occupation)}
+            ${fieldHtml('リーダーとの関係', m.leader_relation)}
+            ${fieldHtml('メッセージ', m.message)}
+          </dl>
+        </article>
+      `).join('');
+
+      // 画像が読み込めなかったらデフォルトの表示に差し替える
+      listEl.querySelectorAll('img.avatar').forEach((img) => {
+        img.addEventListener('error', () => {
+          const fb = document.createElement('div');
+          fb.className = 'avatar avatar-fallback';
+          fb.textContent = '👤';
+          img.replaceWith(fb);
+        });
+      });
+    }
+
+    load();
+  </script>
+</body>
+</html>
