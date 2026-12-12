@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>マイページ</title>
+  <link rel="stylesheet" href="style.css?v=5" />
+</head>
+<body>
+  <div class="container">
+    <div class="nav-bar">
+      <h1>マイページ</h1>
+    </div>
+
+    <div class="card list-card">
+      <a href="profile.html" class="list-item">
+        <span class="list-icon">👤</span>
+        <span class="list-body">
+          <span class="list-title">プロフィール</span>
+          <span class="list-desc">ニックネーム・アイコン・パスワードの設定</span>
+        </span>
+        <span class="list-chevron">›</span>
+      </a>
+
+      <a href="members.html" class="list-item">
+        <span class="list-icon">👥</span>
+        <span class="list-body">
+          <span class="list-title">メンバー</span>
+          <span class="list-desc">みんなのプロフィールを見る</span>
+        </span>
+        <span class="list-chevron">›</span>
+      </a>
+
+      <a href="common.html" class="list-item">
+        <span class="list-icon">👯</span>
+        <span class="list-body">
+          <span class="list-title">共通点探し</span>
+          <span class="list-desc">お題を出して、みんなの共通点を探す</span>
+        </span>
+        <span class="list-chevron">›</span>
+      </a>
+
+      <a href="about.html" class="list-item">
+        <span class="list-icon">ℹ️</span>
+        <span class="list-body">
+          <span class="list-title">このシステムについて</span>
+          <span class="list-desc">使い方・注意事項・データ容量</span>
+        </span>
+        <span class="list-chevron">›</span>
+      </a>
+
+      <a href="tetris/tetris.html" class="list-item">
+        <span class="list-icon">🧱</span>
+        <span class="list-body">
+          <span class="list-title">テトリス</span>
+          <span class="list-desc">ランキングに挑戦しよう</span>
+        </span>
+        <span class="list-chevron">›</span>
+      </a>
+    </div>
+
+    <button type="button" id="logout-btn" class="btn-outline">ログアウト</button>
+  </div>
+
+  <script type="module" src="ui.js"></script>
+  <script type="module" src="tabbar.js"></script>
+  <script type="module">
+    import { requireLogin, logout } from './auth.js';
+    requireLogin();
+    document.getElementById('logout-btn').addEventListener('click', logout);
+  </script>
+</body>
+</html>

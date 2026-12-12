@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>リーダーのひとりごと</title>
+  <link rel="stylesheet" href="style.css?v=5" />
+</head>
+<body>
+  <div class="container">
+    <div class="nav-bar">
+      <h1>リーダーのひとりごと</h1>
+    </div>
+
+    <div class="card placeholder">
+      <div class="placeholder-icon">💭</div>
+      <p class="placeholder-title">準備中です</p>
+      <p class="placeholder-text">もうしばらくお待ちください。</p>
+    </div>
+  </div>
+
+  <script type="module" src="ui.js"></script>
+  <script type="module" src="tabbar.js"></script>
+  <script type="module">
+    import { requireLogin } from './auth.js';
+    requireLogin();
+  </script>
+</body>
+</html>

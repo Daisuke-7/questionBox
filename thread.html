@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>お題ページ</title>
-  <link rel="stylesheet" href="style.css" />
+  <link rel="stylesheet" href="style.css?v=6" />
 </head>
 <body>
   <div class="container">
@@ -44,9 +44,11 @@
     </div>
   </div>
 
+  <script type="module" src="tabbar.js"></script>
   <script type="module">
     import { supabase, requireLogin, setupNameToggle } from './auth.js';
     import { showToast } from './ui.js';
+    import { tagChipHtml, tagOptionsHtml } from './tags.js';
     const session = await requireLogin();
     const myId = session?.user.id;
     const isNameShown = await setupNameToggle();
@@ -84,6 +86,8 @@
         detailEl.innerHTML = `
           <label for="edit-title" class="field-label">タイトル</label>
           <div class="input-group"><input type="text" id="edit-title" value="${escapeHtml(thread.title)}" /></div>
+          <label for="edit-tag" class="field-label">タグ（1つ選べます）</label>
+          <div class="input-group"><select id="edit-tag" class="select-input">${tagOptionsHtml(thread.tag)}</select></div>
           <label for="edit-content" class="field-label">メッセージ</label>
           <textarea id="edit-content">${escapeHtml(thread.content)}</textarea>
           <div class="edit-actions">
@@ -94,6 +98,7 @@
       }
 
       detailEl.innerHTML = `
+        ${thread.tag ? `<div class="thread-tags">${tagChipHtml(thread.tag)}</div>` : ''}
         <div class="thread-op-title">${escapeHtml(thread.title || '無題のお題')}</div>
         <div class="question-text">${escapeHtml(thread.content)}</div>
         ${metaHtml(thread)}
@@ -193,10 +198,11 @@
       if (act === 'save-thread') {
         const title = document.getElementById('edit-title').value.trim();
         const content = document.getElementById('edit-content').value.trim();
+        const tag = document.getElementById('edit-tag').value || null;
         if (!title || !content) { showToast('タイトルとメッセージを入力してください'); return; }
         btn.disabled = true;
         const { data, error } = await supabase
-          .from('questions').update({ title, content }).eq('id', thread.id).select();
+          .from('questions').update({ title, content, tag }).eq('id', thread.id).select();
         if (error || !data?.length) {
           showToast('保存に失敗しました' + (error ? ': ' + error.message : ''));
           btn.disabled = false;

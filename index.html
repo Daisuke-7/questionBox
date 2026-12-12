@@ -41,7 +41,7 @@
 
     // すでにログイン済みならメニューへ
     const { data: { session } } = await supabase.auth.getSession();
-    if (session) location.replace('menu.html');
+    if (session) location.replace('home.html');
 
     const form = document.getElementById('login-form');
     const emailEl = document.getElementById('email-input');
@@ -69,7 +69,7 @@
         submitBtn.disabled = false;
         return;
       }
-      location.href = 'menu.html';
+      location.href = 'home.html';
     });
   </script>
 </body>
