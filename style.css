@@ -1116,3 +1116,43 @@ textarea {
   padding: 7px 12px;
   font-size: 0.85rem;
 }
+
+
+/* コメントへの返信 */
+.reply-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 10px;
+  padding: 8px 12px;
+  font-size: 0.85rem;
+  font-weight: 700;
+  color: var(--primary);
+  background: var(--primary-light);
+  border-radius: 10px;
+}
+
+.reply-banner[hidden] {
+  display: none;
+}
+
+.reply-to {
+  margin-bottom: 4px;
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: var(--text-muted);
+}
+
+.comment-item.is-reply {
+  border-left: 3px solid #cbd5e1;
+  padding-left: 12px;
+}
+
+.comment-item.reply-depth-1 {
+  margin-left: 12px;
+}
+
+.comment-item.reply-depth-2 {
+  margin-left: 24px;
+}

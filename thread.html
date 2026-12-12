@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>お題ページ</title>
-  <link rel="stylesheet" href="style.css?v=6" />
+  <link rel="stylesheet" href="style.css?v=7" />
 </head>
 <body>
   <div class="container">
@@ -22,11 +22,12 @@
     <div class="card">
       <h2>コメントを投稿</h2>
       <form id="comment-form">
-        <textarea
-          id="content"
-          placeholder="このお題に対するコメントを入力してください..."
-          required
-        ></textarea>
+        <div class="reply-banner" id="reply-banner" hidden>
+          <span id="reply-banner-text"></span>
+          <button type="button" class="mini-btn" id="reply-cancel">取り消し</button>
+        </div>
+        <textarea id="content" maxlength="2000"
+          placeholder="このお題に対するコメントを入力してください..." required></textarea>
         <div class="textarea-footer">
           <span id="char-count">0 文字</span>
         </div>
@@ -53,8 +54,7 @@
     const myId = session?.user.id;
     const isNameShown = await setupNameToggle();
 
-    const params = new URLSearchParams(window.location.search);
-    const threadId = Number(params.get('id'));
+    const threadId = Number(new URLSearchParams(window.location.search).get('id'));
 
     const detailEl = document.getElementById('thread-detail');
     const commentForm = document.getElementById('comment-form');
@@ -62,25 +62,33 @@
     const charCount = document.getElementById('char-count');
     const sendBtn = document.getElementById('send-btn');
     const commentListEl = document.getElementById('comment-list');
+    const replyBanner = document.getElementById('reply-banner');
+    const replyBannerText = document.getElementById('reply-banner-text');
 
     let thread = null;
     let comments = [];
     let editingKey = null; // 'thread' または 'c:<コメントID>'
+    let replyTo = null;    // 返信先のコメント
+    let likes = { topic: new Map(), comment: new Map() }; // id -> { count, liked }
 
     const fmt = (v) => new Date(v).toLocaleString('ja-JP');
     const isMine = (row) => Boolean(myId) && row.user_id === myId;
+    const likeInfo = (kind, id) => likes[kind].get(String(id)) || { count: 0, liked: false };
 
     const metaHtml = (row) => `
       <div class="question-date"><span class="author-name">${escapeHtml(row.author_name || '匿名')}</span>${fmt(row.created_at)}${row.edited_at ? '（編集済み）' : ''}</div>`;
 
-    const actionsHtml = (editAct, delAct, id = '') => `
-      <div class="post-actions">
-        <button type="button" class="mini-btn" data-act="${editAct}" data-id="${escapeHtml(id)}">編集</button>
-        <button type="button" class="mini-btn mini-danger" data-act="${delAct}" data-id="${escapeHtml(id)}">削除</button>
-      </div>`;
+    const likeBtnHtml = (kind, id) => {
+      const i = likeInfo(kind, id);
+      return `<button type="button" class="like-btn${i.liked ? ' is-liked' : ''}" data-act="like" data-kind="${kind}" data-id="${escapeHtml(id)}" aria-pressed="${i.liked}" title="いいね"><span class="like-icon">${i.liked ? '♥' : '♡'}</span><span class="like-count">${i.count}</span></button>`;
+    };
+
+    const ownerBtns = (row, editAct, delAct) => isMine(row) ? `
+      <button type="button" class="mini-btn" data-act="${editAct}" data-id="${escapeHtml(row.id)}">編集</button>
+      <button type="button" class="mini-btn mini-danger" data-act="${delAct}" data-id="${escapeHtml(row.id)}">削除</button>` : '';
 
     function renderThread() {
-      document.title = `${thread.title || 'お題ページ'} - 質問掲示板`;
+      document.title = `${thread.title || 'お題ページ'} - 掲示板`;
 
       if (editingKey === 'thread') {
         detailEl.innerHTML = `
@@ -102,7 +110,39 @@
         <div class="thread-op-title">${escapeHtml(thread.title || '無題のお題')}</div>
         <div class="question-text">${escapeHtml(thread.content)}</div>
         ${metaHtml(thread)}
-        ${isMine(thread) ? actionsHtml('edit-thread', 'delete-thread') : ''}`;
+        <div class="post-actions">
+          ${likeBtnHtml('topic', thread.id)}
+          ${ownerBtns(thread, 'edit-thread', 'delete-thread')}
+        </div>`;
+    }
+
+    // コメント1件分のHTML（depth: 返信の深さ。0=最初のコメント）
+    function commentHtml(c, depth, noOf) {
+      const cls = depth === 0 ? '' : ` is-reply reply-depth-${Math.min(depth, 2)}`;
+
+      if (editingKey === `c:${c.id}`) {
+        return `
+          <div class="comment-item${cls}">
+            <textarea id="edit-comment-content" maxlength="2000">${escapeHtml(c.content)}</textarea>
+            <div class="edit-actions">
+              <button type="button" class="mini-btn mini-primary" data-act="save-comment" data-id="${escapeHtml(c.id)}">保存</button>
+              <button type="button" class="mini-btn" data-act="cancel">キャンセル</button>
+            </div>
+          </div>`;
+      }
+
+      const parentNo = c.parent_id != null ? noOf.get(String(c.parent_id)) : null;
+      return `
+        <div class="comment-item${cls}">
+          ${parentNo ? `<div class="reply-to">↪ ${parentNo}. への返信</div>` : ''}
+          <div class="question-text"><span class="comment-num">${noOf.get(String(c.id))}.</span>${escapeHtml(c.content)}</div>
+          ${metaHtml(c)}
+          <div class="post-actions">
+            ${likeBtnHtml('comment', c.id)}
+            <button type="button" class="mini-btn" data-act="reply" data-id="${escapeHtml(c.id)}">返信</button>
+            ${ownerBtns(c, 'edit-comment', 'delete-comment')}
+          </div>
+        </div>`;
     }
 
     function renderComments() {
@@ -111,27 +151,41 @@
         return;
       }
 
-      commentListEl.innerHTML = comments.map((c, index) => {
-        if (editingKey === `c:${c.id}`) {
-          return `
-            <div class="comment-item">
-              <textarea id="edit-comment-content">${escapeHtml(c.content)}</textarea>
-              <div class="edit-actions">
-                <button type="button" class="mini-btn mini-primary" data-act="save-comment" data-id="${escapeHtml(c.id)}">保存</button>
-                <button type="button" class="mini-btn" data-act="cancel">キャンセル</button>
-              </div>
-            </div>`;
-        }
-        return `
-          <div class="comment-item">
-            <div class="question-text"><span class="comment-num">${index + 1}.</span>${escapeHtml(c.content)}</div>
-            ${metaHtml(c)}
-            ${isMine(c) ? actionsHtml('edit-comment', 'delete-comment', c.id) : ''}
-          </div>`;
-      }).join('');
+      // 番号は投稿順。表示は「コメント → その返信」の順に並べる
+      const noOf = new Map(comments.map((c, i) => [String(c.id), i + 1]));
+      const ids = new Set(comments.map((c) => String(c.id)));
+      const children = new Map();
+      for (const c of comments) {
+        const key = c.parent_id != null && ids.has(String(c.parent_id)) ? String(c.parent_id) : 'root';
+        if (!children.has(key)) children.set(key, []);
+        children.get(key).push(c);
+      }
+      const node = (c, depth) =>
+        commentHtml(c, depth, noOf) +
+        (children.get(String(c.id)) || []).map((child) => node(child, depth + 1)).join('');
+
+      commentListEl.innerHTML = (children.get('root') || []).map((c) => node(c, 0)).join('');
     }
 
-    async function loadThreadAndComments() {
+    async function fetchLikes() {
+      likes = { topic: new Map(), comment: new Map() };
+      const fill = (kind, res) => {
+        for (const r of res?.data || []) {
+          likes[kind].set(String(r.target_id), { count: r.like_count, liked: r.liked_by_me });
+        }
+      };
+      fill('topic', await supabase.rpc('get_board_likes', { p_kind: 'topic', p_ids: [thread.id] }));
+      if (comments.length) {
+        fill('comment', await supabase.rpc('get_board_likes', { p_kind: 'comment', p_ids: comments.map((c) => c.id) }));
+      }
+    }
+
+    function clearReply() {
+      replyTo = null;
+      replyBanner.hidden = true;
+    }
+
+    async function loadAll() {
       if (!threadId || Number.isNaN(threadId)) {
         detailEl.innerHTML = '<div class="empty-state">お題が指定されていません。</div>';
         commentListEl.innerHTML = '';
@@ -139,11 +193,7 @@
       }
 
       const { data: t, error: qError } = await supabase
-        .from('questions')
-        .select('*')
-        .eq('id', threadId)
-        .single();
-
+        .from('questions').select('*').eq('id', threadId).single();
       if (qError || !t) {
         detailEl.innerHTML = '<div class="empty-state">お題が見つかりませんでした。</div>';
         commentListEl.innerHTML = '';
@@ -152,11 +202,8 @@
       thread = t;
 
       const { data: cs, error: cError } = await supabase
-        .from('question_comments')
-        .select('*')
-        .eq('question_id', threadId)
+        .from('question_comments').select('*').eq('question_id', threadId)
         .order('created_at', { ascending: true });
-
       if (cError) {
         renderThread();
         commentListEl.innerHTML = `<div class="empty-state">コメントの読み込みに失敗しました: ${escapeHtml(cError.message)}</div>`;
@@ -164,6 +211,7 @@
       }
       comments = cs || [];
       editingKey = null;
+      await fetchLikes();
       renderThread();
       renderComments();
     }
@@ -176,24 +224,35 @@
       const act = btn.dataset.act;
       const id = btn.dataset.id;
 
-      if (act === 'edit-thread') {
-        editingKey = 'thread';
-        renderThread();
-        renderComments();
+      if (act === 'like') {
+        const kind = btn.dataset.kind;
+        btn.disabled = true;
+        const { data, error } = await supabase.rpc('toggle_board_like', { p_kind: kind, p_target: Number(id) });
+        if (error || !data?.length) {
+          showToast('いいねに失敗しました');
+          btn.disabled = false;
+          return;
+        }
+        likes[kind].set(String(id), { count: data[0].like_count, liked: data[0].liked });
+        btn.outerHTML = likeBtnHtml(kind, id);
         return;
       }
-      if (act === 'edit-comment') {
-        editingKey = `c:${id}`;
-        renderThread();
-        renderComments();
+
+      if (act === 'reply') {
+        const target = findComment(id);
+        if (!target) return;
+        replyTo = target;
+        const no = comments.findIndex((c) => String(c.id) === id) + 1;
+        replyBannerText.textContent = `↪ ${no}. のコメントに返信中`;
+        replyBanner.hidden = false;
+        commentForm.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        contentInput.focus({ preventScroll: true });
         return;
       }
-      if (act === 'cancel') {
-        editingKey = null;
-        renderThread();
-        renderComments();
-        return;
-      }
+
+      if (act === 'edit-thread') { editingKey = 'thread'; renderThread(); renderComments(); return; }
+      if (act === 'edit-comment') { editingKey = `c:${id}`; renderThread(); renderComments(); return; }
+      if (act === 'cancel') { editingKey = null; renderThread(); renderComments(); return; }
 
       if (act === 'save-thread') {
         const title = document.getElementById('edit-title').value.trim();
@@ -255,7 +314,15 @@
       if (act === 'delete-comment') {
         const target = findComment(id);
         if (!target) return;
-        if (!confirm('このコメントを削除しますか？（元に戻せません）')) return;
+        const replies = comments.filter((c) => String(c.parent_id) === id);
+        if (replies.some((r) => r.user_id !== myId)) {
+          showToast('他の人の返信が付いているため、このコメントは削除できません');
+          return;
+        }
+        const msg = replies.length
+          ? 'このコメントと、あなたの返信も一緒に削除します。よろしいですか？（元に戻せません）'
+          : 'このコメントを削除しますか？（元に戻せません）';
+        if (!confirm(msg)) return;
         btn.disabled = true;
         const { data, error } = await supabase
           .from('question_comments').delete().eq('id', target.id).select();
@@ -264,14 +331,15 @@
           btn.disabled = false;
           return;
         }
-        comments = comments.filter((c) => String(c.id) !== id);
-        renderComments();
+        if (replyTo && String(replyTo.id) === id) clearReply();
         showToast('コメントを削除しました');
+        await loadAll();
       }
     }
 
     detailEl.addEventListener('click', handleAction);
     commentListEl.addEventListener('click', handleAction);
+    document.getElementById('reply-cancel').addEventListener('click', clearReply);
 
     commentForm.addEventListener('submit', async (e) => {
       e.preventDefault();
@@ -283,7 +351,12 @@
 
       const { error } = await supabase
         .from('question_comments')
-        .insert([{ question_id: threadId, content: text, show_name: isNameShown() }]);
+        .insert([{
+          question_id: threadId,
+          parent_id: replyTo ? replyTo.id : null,
+          content: text,
+          show_name: isNameShown()
+        }]);
 
       sendBtn.disabled = false;
       sendBtn.textContent = 'コメントを送信する';
@@ -294,21 +367,19 @@
       }
 
       contentInput.value = '';
-      if (charCount) charCount.textContent = '0 文字';
+      charCount.textContent = '0 文字';
+      clearReply();
       showToast('コメントを投稿しました！');
-      await loadThreadAndComments();
+      await loadAll();
     });
 
     function escapeHtml(str) {
       return String(str ?? '')
-        .replaceAll('&', '&amp;')
-        .replaceAll('<', '&lt;')
-        .replaceAll('>', '&gt;')
-        .replaceAll('"', '&quot;')
-        .replaceAll("'", '&#039;');
+        .replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;')
+        .replaceAll('"', '&quot;').replaceAll("'", '&#039;');
     }
 
-    loadThreadAndComments();
+    loadAll();
   </script>
 </body>
 </html>

@@ -17,8 +17,6 @@ const TAB_OF_PAGE = {
   'mypage.html': 'mypage',
   'profile.html': 'mypage',
   'members.html': 'mypage',
-  'common.html': 'mypage',
-  'common_thread.html': 'mypage',
   'about.html': 'mypage',
   'tetris.html': 'mypage'
 };

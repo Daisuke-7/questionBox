@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>掲示板</title>
-  <link rel="stylesheet" href="style.css?v=6" />
+  <link rel="stylesheet" href="style.css?v=7" />
 </head>
 <body>
   <div class="container">
@@ -152,6 +152,7 @@
           <div class="thread-preview">${escapeHtml(item.content)}</div>
           <div class="question-date">
             <span class="author-name">${escapeHtml(item.author_name || '匿名')}</span>${fmt(item.created_at)}
+            <span class="count-chip">♥ ${item.likeCount ?? 0}</span>
             <span class="count-chip">💬 ${item.commentCount}</span>
             ${view.sort === 'activity' && item.commentCount > 0 ? `<span class="count-chip">最新コメント ${fmt(item.lastActivity)}</span>` : ''}
           </div>
@@ -188,6 +189,15 @@
           lastActivity: last > ts(q.created_at) ? new Date(last).toISOString() : q.created_at
         };
       });
+      // いいね数（お題ごと）
+      if (items.length) {
+        const { data: likeRows } = await supabase.rpc('get_board_likes', {
+          p_kind: 'topic',
+          p_ids: items.map((i) => i.id)
+        });
+        const likeMap = new Map((likeRows || []).map((r) => [String(r.target_id), r.like_count]));
+        items.forEach((i) => { i.likeCount = likeMap.get(String(i.id)) ?? 0; });
+      }
       renderList();
     }
 
