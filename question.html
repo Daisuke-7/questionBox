@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>掲示板</title>
-  <link rel="stylesheet" href="style.css?v=7" />
+  <link rel="stylesheet" href="style.css?v=8" />
 </head>
 <body>
   <div class="container">
@@ -93,6 +93,7 @@
     const SORT_KEYS = ['created_desc', 'created_asc', 'activity', 'comments'];
     const FILTERS = [
       { value: 'all', label: 'すべて' },
+      { value: 'fav', label: '★ お気に入り' },
       ...QUESTION_TAGS.map((t) => ({ value: t, label: t })),
       { value: 'none', label: 'タグなし' }
     ];
@@ -131,7 +132,7 @@
 
     function renderList() {
       const filtered = items
-        .filter((q) => view.tag === 'all' ? true : view.tag === 'none' ? !q.tag : q.tag === view.tag)
+        .filter((q) => view.tag === 'all' ? true : view.tag === 'fav' ? q.isFav : view.tag === 'none' ? !q.tag : q.tag === view.tag)
         .sort(SORTERS[view.sort]);
 
       resultCount.textContent = `${filtered.length}件`;
@@ -152,6 +153,7 @@
           <div class="thread-preview">${escapeHtml(item.content)}</div>
           <div class="question-date">
             <span class="author-name">${escapeHtml(item.author_name || '匿名')}</span>${fmt(item.created_at)}
+            ${item.isFav ? '<span class="count-chip fav-chip">★</span>' : ''}
             <span class="count-chip">♥ ${item.likeCount ?? 0}</span>
             <span class="count-chip">💬 ${item.commentCount}</span>
             ${view.sort === 'activity' && item.commentCount > 0 ? `<span class="count-chip">最新コメント ${fmt(item.lastActivity)}</span>` : ''}
@@ -189,6 +191,11 @@
           lastActivity: last > ts(q.created_at) ? new Date(last).toISOString() : q.created_at
         };
       });
+      // お気に入り（自分の分）
+      const { data: favRows } = await supabase.from('board_favorites').select('question_id');
+      const favSet = new Set((favRows || []).map((r) => String(r.question_id)));
+      items.forEach((i) => { i.isFav = favSet.has(String(i.id)); });
+
       // いいね数（お題ごと）
       if (items.length) {
         const { data: likeRows } = await supabase.rpc('get_board_likes', {

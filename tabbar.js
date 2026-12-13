@@ -44,7 +44,13 @@ style.textContent = `
     font-family: 'Noto Sans JP', sans-serif; font-size: 10px; font-weight: 500; line-height: 1.25;
     -webkit-tap-highlight-color: transparent;
   }
-  .app-tab-icon { font-size: 20px; line-height: 1.2; }
+  .app-tab-icon { position: relative; display: inline-block; font-size: 20px; line-height: 1.2; }
+  .app-tab-badge {
+    position: absolute; top: -4px; right: -12px;
+    min-width: 16px; height: 16px; padding: 0 4px;
+    font-family: 'Noto Sans JP', sans-serif; font-size: 10px; font-weight: 700; line-height: 16px;
+    color: #ffffff; text-align: center; background: #ef4444; border-radius: 999px;
+  }
   .app-tab[aria-current="page"] { color: #4f46e5; font-weight: 700; box-shadow: inset 0 2px 0 #4f46e5; }
   .app-tab:active { background: #eef2ff; }
   .app-tabbar.is-dark { background: #0f172a; border-top-color: #334155; }
@@ -65,6 +71,24 @@ nav.innerHTML = `<div class="app-tabbar-inner">${TABS.map((t) => `
     <span class="app-tab-label">${t.label}</span>
   </a>`).join('')}</div>`;
 document.body.appendChild(nav);
+
+// ホームタブの未読バッジ（お知らせの未読件数）。ページ側から window.updateTabbarBadge() で更新できる
+const homeIcon = nav.querySelector('.app-tab-icon');
+window.updateTabbarBadge = async () => {
+  try {
+    const { supabase } = await import('./auth.js');
+    const { count, error } = await supabase
+      .from('board_notifications')
+      .select('id', { count: 'exact', head: true })
+      .is('read_at', null);
+    if (error) return;
+    homeIcon.querySelector('.app-tab-badge')?.remove();
+    if (count > 0) {
+      homeIcon.insertAdjacentHTML('beforeend', `<span class="app-tab-badge">${count > 99 ? '99+' : count}</span>`);
+    }
+  } catch { /* 取得に失敗してもタブバーは普通に使える */ }
+};
+window.updateTabbarBadge();
 
 // ダークなゲーム画面などは、ページ側で余白を調整する（body余白は足さない）
 if (!isDark) document.body.classList.add('has-tabbar');

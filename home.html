@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>ホーム</title>
-  <link rel="stylesheet" href="style.css?v=5" />
+  <link rel="stylesheet" href="style.css?v=8" />
 </head>
 <body>
   <div class="container">
@@ -12,18 +12,94 @@
       <h1>ホーム</h1>
     </div>
 
-    <div class="card placeholder">
-      <div class="placeholder-icon">🏠</div>
-      <p class="placeholder-title">ホームは準備中です</p>
-      <p class="placeholder-text">今後、ここに表示する内容を追加していきます。</p>
+    <div class="card">
+      <div class="section-header">
+        <h2>🔔 お知らせ <span class="unread-count" id="unread-count"></span></h2>
+        <button type="button" class="mini-btn" id="read-all-btn" hidden>すべて既読にする</button>
+      </div>
+      <div id="notification-list" class="notification-list">
+        <div class="empty-state">読み込み中...</div>
+      </div>
     </div>
   </div>
 
   <script type="module" src="ui.js"></script>
   <script type="module" src="tabbar.js"></script>
   <script type="module">
-    import { requireLogin } from './auth.js';
-    requireLogin();
+    import { supabase, requireLogin } from './auth.js';
+    import { showToast } from './ui.js';
+    await requireLogin();
+
+    const listEl = document.getElementById('notification-list');
+    const readAllBtn = document.getElementById('read-all-btn');
+    const unreadCountEl = document.getElementById('unread-count');
+
+    const KIND_ICON = { reply: '↩️', my_topic: '💬', favorite: '⭐' };
+    const KIND_TEXT = {
+      reply: 'があなたのコメントに返信しました',
+      my_topic: 'があなたのお題にコメントしました',
+      favorite: 'がお気に入りのお題にコメントしました'
+    };
+
+    const esc = (s) => String(s ?? '')
+      .replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;')
+      .replaceAll('"', '&quot;').replaceAll("'", '&#039;');
+
+    async function load() {
+      const { data, error } = await supabase
+        .from('board_notifications')
+        .select('id, kind, question_id, comment_id, created_at, read_at, questions(title), question_comments(content, author_name)')
+        .order('created_at', { ascending: false })
+        .limit(30);
+
+      if (error) {
+        listEl.innerHTML = `<div class="empty-state">お知らせを読み込めませんでした: ${esc(error.message)}</div>`;
+        return;
+      }
+
+      const unread = (data || []).filter((n) => !n.read_at).length;
+      unreadCountEl.textContent = unread ? `未読 ${unread}件` : '';
+      readAllBtn.hidden = unread === 0;
+
+      if (!data || !data.length) {
+        listEl.innerHTML = '<div class="empty-state">お知らせはまだありません。</div>';
+        return;
+      }
+
+      listEl.innerHTML = data.map((n) => {
+        const isUnread = !n.read_at;
+        const actor = n.question_comments?.author_name || '匿名';
+        const title = n.questions?.title || '無題のお題';
+        const content = n.question_comments?.content || '';
+        const snippet = content.length > 60 ? content.slice(0, 60) + '…' : content;
+        return `
+          <a class="notice-item${isUnread ? ' is-unread' : ''}"
+             href="thread.html?id=${encodeURIComponent(n.question_id)}#c-${encodeURIComponent(n.comment_id)}">
+            <span class="notice-icon">${KIND_ICON[n.kind] || '🔔'}</span>
+            <span class="notice-body">
+              <span class="notice-text"><strong>${esc(actor)}</strong>さん${KIND_TEXT[n.kind] || 'からお知らせがあります'}</span>
+              <span class="notice-title">「${esc(title)}」</span>
+              <span class="notice-snippet">${esc(snippet)}</span>
+              <span class="notice-time">${new Date(n.created_at).toLocaleString('ja-JP')}</span>
+            </span>
+            ${isUnread ? '<span class="notice-dot" aria-label="未読"></span>' : ''}
+          </a>`;
+      }).join('');
+    }
+
+    readAllBtn.addEventListener('click', async () => {
+      readAllBtn.disabled = true;
+      const { error } = await supabase.rpc('mark_board_notifications_read');
+      readAllBtn.disabled = false;
+      if (error) {
+        showToast('既読にできませんでした');
+        return;
+      }
+      window.updateTabbarBadge?.();
+      await load();
+    });
+
+    load();
   </script>
 </body>
 </html>

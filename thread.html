@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>お題ページ</title>
-  <link rel="stylesheet" href="style.css?v=7" />
+  <link rel="stylesheet" href="style.css?v=8" />
 </head>
 <body>
   <div class="container">
@@ -69,6 +69,7 @@
     let comments = [];
     let editingKey = null; // 'thread' または 'c:<コメントID>'
     let replyTo = null;    // 返信先のコメント
+    let isFav = false;     // このお題をお気に入りにしているか
     let likes = { topic: new Map(), comment: new Map() }; // id -> { count, liked }
 
     const fmt = (v) => new Date(v).toLocaleString('ja-JP');
@@ -82,6 +83,8 @@
       const i = likeInfo(kind, id);
       return `<button type="button" class="like-btn${i.liked ? ' is-liked' : ''}" data-act="like" data-kind="${kind}" data-id="${escapeHtml(id)}" aria-pressed="${i.liked}" title="いいね"><span class="like-icon">${i.liked ? '♥' : '♡'}</span><span class="like-count">${i.count}</span></button>`;
     };
+
+    const favBtnHtml = () => `<button type="button" class="fav-btn${isFav ? ' is-fav' : ''}" data-act="fav" aria-pressed="${isFav}">${isFav ? '★ お気に入り中' : '☆ お気に入り'}</button>`;
 
     const ownerBtns = (row, editAct, delAct) => isMine(row) ? `
       <button type="button" class="mini-btn" data-act="${editAct}" data-id="${escapeHtml(row.id)}">編集</button>
@@ -112,6 +115,7 @@
         ${metaHtml(thread)}
         <div class="post-actions">
           ${likeBtnHtml('topic', thread.id)}
+          ${favBtnHtml()}
           ${ownerBtns(thread, 'edit-thread', 'delete-thread')}
         </div>`;
     }
@@ -133,7 +137,7 @@
 
       const parentNo = c.parent_id != null ? noOf.get(String(c.parent_id)) : null;
       return `
-        <div class="comment-item${cls}">
+        <div class="comment-item${cls}" id="c-${c.id}">
           ${parentNo ? `<div class="reply-to">↪ ${parentNo}. への返信</div>` : ''}
           <div class="question-text"><span class="comment-num">${noOf.get(String(c.id))}.</span>${escapeHtml(c.content)}</div>
           ${metaHtml(c)}
@@ -185,6 +189,30 @@
       replyBanner.hidden = true;
     }
 
+    async function fetchFav() {
+      const { data } = await supabase
+        .from('board_favorites').select('question_id').eq('question_id', thread.id).maybeSingle();
+      isFav = Boolean(data);
+    }
+
+    // このお題の未読のお知らせを既読にする
+    async function markNotificationsRead() {
+      const { error } = await supabase.rpc('mark_board_notifications_read', { p_question_id: thread.id });
+      if (!error) window.updateTabbarBadge?.();
+    }
+
+    // お知らせから開いたとき、該当コメントまでスクロールして目立たせる（最初の1回だけ）
+    let hashHandled = false;
+    function scrollToHash() {
+      if (hashHandled || !location.hash.startsWith('#c-')) return;
+      hashHandled = true;
+      const el = document.getElementById(location.hash.slice(1));
+      if (el) {
+        el.scrollIntoView({ block: 'center' });
+        el.classList.add('is-highlight');
+      }
+    }
+
     async function loadAll() {
       if (!threadId || Number.isNaN(threadId)) {
         detailEl.innerHTML = '<div class="empty-state">お題が指定されていません。</div>';
@@ -212,8 +240,11 @@
       comments = cs || [];
       editingKey = null;
       await fetchLikes();
+      await fetchFav();
       renderThread();
       renderComments();
+      markNotificationsRead();
+      scrollToHash();
     }
 
     const findComment = (id) => comments.find((c) => String(c.id) === id);
@@ -235,6 +266,22 @@
         }
         likes[kind].set(String(id), { count: data[0].like_count, liked: data[0].liked });
         btn.outerHTML = likeBtnHtml(kind, id);
+        return;
+      }
+
+      if (act === 'fav') {
+        btn.disabled = true;
+        const res = isFav
+          ? await supabase.from('board_favorites').delete().eq('question_id', thread.id)
+          : await supabase.from('board_favorites').insert([{ question_id: thread.id }]);
+        if (res.error) {
+          showToast('お気に入りを変更できませんでした');
+          btn.disabled = false;
+          return;
+        }
+        isFav = !isFav;
+        btn.outerHTML = favBtnHtml();
+        showToast(isFav ? 'お気に入りに追加しました' : 'お気に入りから外しました');
         return;
       }
 
