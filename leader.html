@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>リーダーのひとりごと</title>
-  <link rel="stylesheet" href="style.css?v=5" />
+  <link rel="stylesheet" href="style.css?v=9" />
 </head>
 <body>
   <div class="container">
@@ -12,18 +12,226 @@
       <h1>リーダーのひとりごと</h1>
     </div>
 
-    <div class="card placeholder">
-      <div class="placeholder-icon">💭</div>
-      <p class="placeholder-title">準備中です</p>
-      <p class="placeholder-text">もうしばらくお待ちください。</p>
+    <div class="card">
+      <div class="section-header">
+        <h2>💭 ひとりごと<span class="post-count" id="post-count"></span></h2>
+        <button type="button" id="toggle-create-btn" class="plus-btn" hidden
+          aria-label="新しく書く" title="新しく書く">＋</button>
+      </div>
+
+      <p class="leader-limit-note" id="limit-note" hidden>
+        投稿は最大5件までです。新しく書くには、今ある投稿を削除してください。
+      </p>
+
+      <div id="create-panel" class="create-panel">
+        <form id="post-form">
+          <div class="input-group">
+            <label for="title-input" class="field-label">タイトル</label>
+            <input type="text" id="title-input" maxlength="100" placeholder="タイトルを入力してください" required />
+          </div>
+
+          <label for="content" class="field-label">メッセージ</label>
+          <textarea id="content" class="leader-textarea" maxlength="20000"
+            placeholder="長い文章も書けます..." required></textarea>
+          <div class="textarea-footer">
+            <span id="char-count">0 文字</span>
+          </div>
+          <button type="submit" id="send-btn" class="btn-primary">投稿する</button>
+        </form>
+      </div>
+
+      <div id="post-list" class="question-list">
+        <div class="empty-state">読み込み中...</div>
+      </div>
     </div>
   </div>
 
   <script type="module" src="ui.js"></script>
   <script type="module" src="tabbar.js"></script>
   <script type="module">
-    import { requireLogin } from './auth.js';
-    requireLogin();
+    import { supabase, requireLogin } from './auth.js';
+    import { showToast } from './ui.js';
+    const session = await requireLogin();
+    const myId = session?.user.id;
+
+    const MAX_POSTS = 5; // DB側の上限（leader_setup.sql の v_max）と同じ値にしておく
+
+    const toggleCreateBtn = document.getElementById('toggle-create-btn');
+    const createPanel = document.getElementById('create-panel');
+    const form = document.getElementById('post-form');
+    const titleInput = document.getElementById('title-input');
+    const contentInput = document.getElementById('content');
+    const charCount = document.getElementById('char-count');
+    const sendBtn = document.getElementById('send-btn');
+    const listEl = document.getElementById('post-list');
+    const limitNote = document.getElementById('limit-note');
+    const postCountEl = document.getElementById('post-count');
+
+    let posts = [];
+    let isAuthor = false;  // 投稿できる人かどうか
+    let editingId = null;
+
+    const fmt = (v) => new Date(v).toLocaleString('ja-JP');
+    const isMine = (p) => isAuthor && Boolean(myId) && p.user_id === myId;
+
+    const esc = (s) => String(s ?? '')
+      .replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;')
+      .replaceAll('"', '&quot;').replaceAll("'", '&#039;');
+
+    function renderHeader() {
+      const full = posts.length >= MAX_POSTS;
+      postCountEl.textContent = isAuthor ? `${posts.length} / ${MAX_POSTS}` : '';
+      toggleCreateBtn.hidden = !isAuthor || full;
+      limitNote.hidden = !(isAuthor && full);
+      if (!isAuthor || full) {
+        createPanel.classList.remove('is-open');
+        toggleCreateBtn.classList.remove('is-open');
+      }
+    }
+
+    function render() {
+      renderHeader();
+
+      if (!posts.length) {
+        listEl.innerHTML = '<div class="empty-state">まだひとりごとはありません。</div>';
+        return;
+      }
+
+      listEl.innerHTML = posts.map((p) => {
+        if (editingId === p.id) {
+          return `
+            <div class="leader-post">
+              <label class="field-label" for="edit-title">タイトル</label>
+              <div class="input-group"><input type="text" id="edit-title" maxlength="100" value="${esc(p.title)}" /></div>
+              <label class="field-label" for="edit-content">メッセージ</label>
+              <textarea id="edit-content" class="leader-textarea" maxlength="20000">${esc(p.content)}</textarea>
+              <div class="edit-actions">
+                <button type="button" class="mini-btn mini-primary" data-act="save" data-id="${esc(p.id)}">保存</button>
+                <button type="button" class="mini-btn" data-act="cancel">キャンセル</button>
+              </div>
+            </div>`;
+        }
+        return `
+          <div class="leader-post">
+            <div class="leader-post-title">${esc(p.title)}</div>
+            <div class="leader-post-body">${esc(p.content)}</div>
+            <div class="question-date"><span class="author-name">${esc(p.author_name || 'リーダー')}</span>${fmt(p.created_at)}${p.edited_at ? '（編集済み）' : ''}</div>
+            ${isMine(p) ? `
+              <div class="post-actions">
+                <button type="button" class="mini-btn" data-act="edit" data-id="${esc(p.id)}">編集</button>
+                <button type="button" class="mini-btn mini-danger" data-act="delete" data-id="${esc(p.id)}">削除</button>
+              </div>` : ''}
+          </div>`;
+      }).join('');
+    }
+
+    async function load() {
+      const { data, error } = await supabase
+        .from('leader_posts')
+        .select('*')
+        .order('created_at', { ascending: false });
+
+      if (error) {
+        listEl.innerHTML = `<div class="empty-state">読み込みに失敗しました: ${esc(error.message)}</div>`;
+        return;
+      }
+      posts = data || [];
+      editingId = null;
+      render();
+    }
+
+    async function init() {
+      // 自分が「投稿できる人」に登録されているか（自分の行だけ見える）
+      const { data: me } = await supabase.from('leader_authors').select('user_id').maybeSingle();
+      isAuthor = Boolean(me);
+      await load();
+    }
+
+    toggleCreateBtn.addEventListener('click', () => {
+      const isOpen = createPanel.classList.toggle('is-open');
+      toggleCreateBtn.classList.toggle('is-open', isOpen);
+      if (isOpen) titleInput.focus();
+    });
+
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const title = titleInput.value.trim();
+      const content = contentInput.value.trim();
+      if (!title || !content) return;
+
+      sendBtn.disabled = true;
+      sendBtn.textContent = '投稿中...';
+      const { error } = await supabase.from('leader_posts').insert([{ title, content }]);
+      sendBtn.disabled = false;
+      sendBtn.textContent = '投稿する';
+
+      if (error) {
+        showToast(error.message.includes('limit')
+          ? `投稿は最大${MAX_POSTS}件までです`
+          : '投稿に失敗しました: ' + error.message);
+        return;
+      }
+
+      titleInput.value = '';
+      contentInput.value = '';
+      charCount.textContent = '0 文字';
+      showToast('投稿しました');
+      await load();
+    });
+
+    listEl.addEventListener('click', async (e) => {
+      const btn = e.target.closest('[data-act]');
+      if (!btn) return;
+      const act = btn.dataset.act;
+      const id = btn.dataset.id;
+
+      if (act === 'edit') {
+        editingId = posts.find((p) => String(p.id) === id)?.id ?? null;
+        render();
+        return;
+      }
+      if (act === 'cancel') {
+        editingId = null;
+        render();
+        return;
+      }
+
+      if (act === 'save') {
+        const title = document.getElementById('edit-title').value.trim();
+        const content = document.getElementById('edit-content').value.trim();
+        if (!title || !content) { showToast('タイトルとメッセージを入力してください'); return; }
+        btn.disabled = true;
+        const { data, error } = await supabase
+          .from('leader_posts').update({ title, content }).eq('id', id).select();
+        if (error || !data?.length) {
+          showToast('保存に失敗しました' + (error ? ': ' + error.message : ''));
+          btn.disabled = false;
+          return;
+        }
+        posts = posts.map((p) => (String(p.id) === id ? data[0] : p));
+        editingId = null;
+        render();
+        showToast('更新しました');
+        return;
+      }
+
+      if (act === 'delete') {
+        if (!confirm('このひとりごとを削除しますか？（元に戻せません）')) return;
+        btn.disabled = true;
+        const { data, error } = await supabase
+          .from('leader_posts').delete().eq('id', id).select();
+        if (error || !data?.length) {
+          showToast('削除に失敗しました' + (error ? ': ' + error.message : ''));
+          btn.disabled = false;
+          return;
+        }
+        posts = posts.filter((p) => String(p.id) !== id);
+        render();
+        showToast('削除しました');
+      }
+    });
+
+    init();
   </script>
 </body>
 </html>

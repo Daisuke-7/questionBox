@@ -1278,3 +1278,60 @@ textarea {
   background: #ef4444;
   border-radius: 50%;
 }
+
+
+/* リーダーのひとりごと */
+.plus-btn[hidden] {
+  display: none;
+}
+
+.post-count {
+  margin-left: 8px;
+  font-family: 'Noto Sans JP', sans-serif;
+  font-size: 0.78rem;
+  font-weight: 500;
+  color: var(--text-muted);
+}
+
+.leader-limit-note {
+  margin-bottom: 14px;
+  padding: 10px 14px;
+  font-size: 0.85rem;
+  color: var(--text-sub);
+  background: #f8fafc;
+  border: 1px dashed #cbd5e1;
+  border-radius: 10px;
+}
+
+.leader-textarea {
+  min-height: 240px;
+}
+
+.leader-post {
+  padding: 20px 6px;
+  border-bottom: 1.5px solid #e2e8f0;
+}
+
+.leader-post:first-child {
+  padding-top: 4px;
+}
+
+.leader-post:last-child {
+  border-bottom: none;
+  padding-bottom: 4px;
+}
+
+.leader-post-title {
+  margin-bottom: 10px;
+  font-family: 'Zen Maru Gothic', sans-serif;
+  font-size: 1.2rem;
+  font-weight: 700;
+  word-break: break-word;
+}
+
+.leader-post-body {
+  font-size: 0.98rem;
+  line-height: 1.9;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
