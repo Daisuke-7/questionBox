@@ -4,7 +4,8 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>掲示板</title>
-  <link rel="stylesheet" href="style.css?v=8" />
+  <link rel="stylesheet" href="style.css?v=10" />
+  <script src="theme.js"></script>
 </head>
 <body>
   <div class="container">
@@ -70,8 +71,12 @@
     import { supabase, requireLogin, setupNameToggle } from './auth.js';
     import { showToast } from './ui.js';
     import { QUESTION_TAGS, tagChipHtml, tagOptionsHtml } from './tags.js';
+    import { markdownToPlain, attachMarkdownPreview } from './markdown.js';
+    import { attachPollEditor, validatePollOptions, createPoll } from './poll.js';
     await requireLogin();
     const isNameShown = await setupNameToggle();
+    attachMarkdownPreview(document.getElementById('content'));
+    const pollEditor = attachPollEditor(document.querySelector('#question-form .name-toggle'));
 
     const toggleCreateBtn = document.getElementById('toggle-create-btn');
     const createPanel = document.getElementById('create-panel');
@@ -150,10 +155,11 @@
         <a href="thread.html?id=${encodeURIComponent(item.id)}" class="thread-link">
           ${item.tag ? `<div class="thread-tags">${tagChipHtml(item.tag)}</div>` : ''}
           <div class="thread-title">${escapeHtml(item.title || '無題のお題')}</div>
-          <div class="thread-preview">${escapeHtml(item.content)}</div>
+          <div class="thread-preview">${escapeHtml(markdownToPlain(item.content))}</div>
           <div class="question-date">
             <span class="author-name">${escapeHtml(item.author_name || '匿名')}</span>${fmt(item.created_at)}
             ${item.isFav ? '<span class="count-chip fav-chip">★</span>' : ''}
+            ${item.hasPoll ? '<span class="count-chip">📊 投票</span>' : ''}
             <span class="count-chip">♥ ${item.likeCount ?? 0}</span>
             <span class="count-chip">💬 ${item.commentCount}</span>
             ${view.sort === 'activity' && item.commentCount > 0 ? `<span class="count-chip">最新コメント ${fmt(item.lastActivity)}</span>` : ''}
@@ -196,6 +202,11 @@
       const favSet = new Set((favRows || []).map((r) => String(r.question_id)));
       items.forEach((i) => { i.isFav = favSet.has(String(i.id)); });
 
+      // 投票つきのお題
+      const { data: pollRows } = await supabase.from('board_polls').select('topic_id').not('topic_id', 'is', null);
+      const pollSet = new Set((pollRows || []).map((r) => String(r.topic_id)));
+      items.forEach((i) => { i.hasPoll = pollSet.has(String(i.id)); });
+
       // いいね数（お題ごと）
       if (items.length) {
         const { data: likeRows } = await supabase.rpc('get_board_likes', {
@@ -229,13 +240,20 @@
       const title = titleInput.value.trim();
       const text = contentInput.value.trim();
       if (!title || !text) return;
+      const pollOpts = pollEditor.getOptions();
+      if (pollOpts) {
+        const msg = validatePollOptions(pollOpts);
+        if (msg) { showToast(msg); return; }
+      }
 
       sendBtn.disabled = true;
       sendBtn.textContent = '作成中...';
 
-      const { error } = await supabase
+      const { data: inserted, error } = await supabase
         .from('questions')
-        .insert([{ title, content: text, tag: tagSelect.value || null, show_name: isNameShown() }]);
+        .insert([{ title, content: text, tag: tagSelect.value || null, show_name: isNameShown() }])
+        .select('id')
+        .single();
 
       sendBtn.disabled = false;
       sendBtn.textContent = 'お題を作成する';
@@ -245,10 +263,16 @@
         return;
       }
 
+      if (pollOpts) {
+        const r = await createPoll('topic', inserted.id, pollOpts);
+        if (!r.ok) showToast('お題は作成しましたが、投票を作成できませんでした');
+      }
+      pollEditor.reset();
+
       titleInput.value = '';
       tagSelect.value = '';
       contentInput.value = '';
-      if (charCount) charCount.textContent = '0 文字';
+      contentInput.dispatchEvent(new Event('input'));
       createPanel.classList.remove('is-open');
       toggleCreateBtn.classList.remove('is-open');
       showToast('新しいお題を作成しました！');

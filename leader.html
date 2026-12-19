@@ -4,7 +4,8 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>リーダーのひとりごと</title>
-  <link rel="stylesheet" href="style.css?v=9" />
+  <link rel="stylesheet" href="style.css?v=10" />
+  <script src="theme.js"></script>
 </head>
 <body>
   <div class="container">
@@ -51,8 +52,10 @@
   <script type="module">
     import { supabase, requireLogin } from './auth.js';
     import { showToast } from './ui.js';
+    import { renderMarkdown, attachMarkdownPreview } from './markdown.js';
     const session = await requireLogin();
     const myId = session?.user.id;
+    attachMarkdownPreview(document.getElementById('content'));
 
     const MAX_POSTS = 5; // DB側の上限（leader_setup.sql の v_max）と同じ値にしておく
 
@@ -114,7 +117,7 @@
         return `
           <div class="leader-post">
             <div class="leader-post-title">${esc(p.title)}</div>
-            <div class="leader-post-body">${esc(p.content)}</div>
+            <div class="leader-post-body markdown-body">${renderMarkdown(p.content)}</div>
             <div class="question-date"><span class="author-name">${esc(p.author_name || 'リーダー')}</span>${fmt(p.created_at)}${p.edited_at ? '（編集済み）' : ''}</div>
             ${isMine(p) ? `
               <div class="post-actions">
@@ -174,7 +177,7 @@
 
       titleInput.value = '';
       contentInput.value = '';
-      charCount.textContent = '0 文字';
+      contentInput.dispatchEvent(new Event('input'));
       showToast('投稿しました');
       await load();
     });

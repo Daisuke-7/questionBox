@@ -4,7 +4,8 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>プロフィール</title>
-  <link rel="stylesheet" href="style.css?v=2" />
+  <link rel="stylesheet" href="style.css?v=10" />
+  <script src="theme.js"></script>
 </head>
 <body>
   <div class="container">
@@ -82,8 +83,10 @@
   <script type="module">
     import { supabase, requireLogin } from './auth.js';
     import { showToast } from './ui.js';
+    import { attachMarkdownPreview } from './markdown.js';
 
     const session = await requireLogin();
+    attachMarkdownPreview(document.getElementById('content'));
 
     const iconInput = document.getElementById('icon-input');
     const iconPreview = document.getElementById('icon-preview');

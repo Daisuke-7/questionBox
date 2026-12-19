@@ -4,7 +4,8 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>お題ページ</title>
-  <link rel="stylesheet" href="style.css?v=8" />
+  <link rel="stylesheet" href="style.css?v=10" />
+  <script src="theme.js"></script>
 </head>
 <body>
   <div class="container">
@@ -50,9 +51,13 @@
     import { supabase, requireLogin, setupNameToggle } from './auth.js';
     import { showToast } from './ui.js';
     import { tagChipHtml, tagOptionsHtml } from './tags.js';
+    import { renderMarkdown, attachMarkdownPreview } from './markdown.js';
+    import { attachPollEditor, validatePollOptions, createPoll, fetchPolls, pollHtml, vote } from './poll.js';
     const session = await requireLogin();
     const myId = session?.user.id;
     const isNameShown = await setupNameToggle();
+    attachMarkdownPreview(document.getElementById('content'));
+    const pollEditor = attachPollEditor(document.querySelector('#comment-form .name-toggle'));
 
     const threadId = Number(new URLSearchParams(window.location.search).get('id'));
 
@@ -70,6 +75,7 @@
     let editingKey = null; // 'thread' または 'c:<コメントID>'
     let replyTo = null;    // 返信先のコメント
     let isFav = false;     // このお題をお気に入りにしているか
+    let polls = new Map(); // 投票（'topic:ID' / 'comment:ID' → 内容）
     let likes = { topic: new Map(), comment: new Map() }; // id -> { count, liked }
 
     const fmt = (v) => new Date(v).toLocaleString('ja-JP');
@@ -111,7 +117,8 @@
       detailEl.innerHTML = `
         ${thread.tag ? `<div class="thread-tags">${tagChipHtml(thread.tag)}</div>` : ''}
         <div class="thread-op-title">${escapeHtml(thread.title || '無題のお題')}</div>
-        <div class="question-text">${escapeHtml(thread.content)}</div>
+        <div class="question-text markdown-body">${renderMarkdown(thread.content)}</div>
+        ${pollHtml(polls.get('topic:' + thread.id))}
         ${metaHtml(thread)}
         <div class="post-actions">
           ${likeBtnHtml('topic', thread.id)}
@@ -139,7 +146,8 @@
       return `
         <div class="comment-item${cls}" id="c-${c.id}">
           ${parentNo ? `<div class="reply-to">↪ ${parentNo}. への返信</div>` : ''}
-          <div class="question-text"><span class="comment-num">${noOf.get(String(c.id))}.</span>${escapeHtml(c.content)}</div>
+          <div class="comment-row"><span class="comment-num">${noOf.get(String(c.id))}.</span><div class="markdown-body">${renderMarkdown(c.content)}</div></div>
+          ${pollHtml(polls.get('comment:' + c.id))}
           ${metaHtml(c)}
           <div class="post-actions">
             ${likeBtnHtml('comment', c.id)}
@@ -241,6 +249,7 @@
       editingKey = null;
       await fetchLikes();
       await fetchFav();
+      polls = await fetchPolls(thread.id);
       renderThread();
       renderComments();
       markNotificationsRead();
@@ -266,6 +275,16 @@
         }
         likes[kind].set(String(id), { count: data[0].like_count, liked: data[0].liked });
         btn.outerHTML = likeBtnHtml(kind, id);
+        return;
+      }
+
+      if (act === 'vote') {
+        const ok = await vote(Number(btn.dataset.poll), Number(btn.dataset.option));
+        if (!ok) { showToast('投票できませんでした'); return; }
+        polls = await fetchPolls(thread.id);
+        document.querySelectorAll('.poll[data-poll-key]').forEach((el) => {
+          el.outerHTML = pollHtml(polls.get(el.dataset.pollKey));
+        });
         return;
       }
 
@@ -392,18 +411,25 @@
       e.preventDefault();
       const text = contentInput.value.trim();
       if (!text || !threadId || Number.isNaN(threadId)) return;
+      const pollOpts = pollEditor.getOptions();
+      if (pollOpts) {
+        const msg = validatePollOptions(pollOpts);
+        if (msg) { showToast(msg); return; }
+      }
 
       sendBtn.disabled = true;
       sendBtn.textContent = '送信中...';
 
-      const { error } = await supabase
+      const { data: inserted, error } = await supabase
         .from('question_comments')
         .insert([{
           question_id: threadId,
           parent_id: replyTo ? replyTo.id : null,
           content: text,
           show_name: isNameShown()
-        }]);
+        }])
+        .select('id')
+        .single();
 
       sendBtn.disabled = false;
       sendBtn.textContent = 'コメントを送信する';
@@ -413,8 +439,14 @@
         return;
       }
 
+      if (pollOpts) {
+        const r = await createPoll('comment', inserted.id, pollOpts);
+        if (!r.ok) showToast('コメントは投稿しましたが、投票を作成できませんでした');
+      }
+      pollEditor.reset();
+
       contentInput.value = '';
-      charCount.textContent = '0 文字';
+      contentInput.dispatchEvent(new Event('input'));
       clearReply();
       showToast('コメントを投稿しました！');
       await loadAll();

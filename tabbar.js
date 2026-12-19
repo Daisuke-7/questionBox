@@ -57,6 +57,10 @@ style.textContent = `
   .app-tabbar.is-dark .app-tab { color: #64748b; }
   .app-tabbar.is-dark .app-tab[aria-current="page"] { color: #38bdf8; box-shadow: inset 0 2px 0 #38bdf8; }
   .app-tabbar.is-dark .app-tab:active { background: #1e293b; }
+  html[data-theme="dark"] .app-tabbar { background: #0f172a; border-top-color: #334155; }
+  html[data-theme="dark"] .app-tab { color: #64748b; }
+  html[data-theme="dark"] .app-tab[aria-current="page"] { color: #a5b4fc; box-shadow: inset 0 2px 0 #818cf8; }
+  html[data-theme="dark"] .app-tab:active { background: #1e293b; }
   body.has-tabbar { padding-bottom: calc(var(--tabbar-h) + env(safe-area-inset-bottom, 0px) + 24px); }
   body.has-tabbar .toast { bottom: calc(var(--tabbar-h) + env(safe-area-inset-bottom, 0px) + 16px); }
 `;

@@ -4,7 +4,8 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>このシステムについて</title>
-  <link rel="stylesheet" href="style.css?v=3" />
+  <link rel="stylesheet" href="style.css?v=10" />
+  <script src="theme.js"></script>
 </head>
 <body>
   <div class="container">
@@ -35,6 +36,7 @@
           <li>お題にはタグ（質問・タスク・相談事・報告連絡・アイデア共有・雑談）を1つ付けられます。タグでの絞り込みと、並び順の切り替えもできます。</li>
           <li>お題やコメントの「♡」ボタンで、いいねできます。もう一度押すと取り消せます。誰がいいねしたかは、他のメンバーには見えません。</li>
           <li>コメントの「返信」ボタンで、そのコメントに返信できます。</li>
+          <li>お題やコメントを書くとき、「📊 投票を追加」を押すと、投票の選択肢（2〜6個）を作れます。投票は1人1票で、選び直しや取り消しもできます。誰がどれに投票したかは、他のメンバーには見えません。</li>
           <li>お題ページの「☆ お気に入り」で、お題をお気に入りにできます。掲示板の絞り込みから、お気に入りだけを表示できます。</li>
           <li>自分のコメントへの返信、自分のお題へのコメント、お気に入りのお題への新着コメントは、ホームの「お知らせ」に表示されます。未読があると、ホームのタブに赤い数字が出ます。</li>
           <li>他の人のコメントが付いたお題や、他の人の返信が付いたコメントは、削除できません。</li>
@@ -45,7 +47,7 @@
         <summary>リーダーのひとりごと</summary>
         <ul class="about-list">
           <li>リーダーからのメッセージを読めます。コメントはできません。</li>
-          <li>投稿できるのは、リーダーだけです。投稿は最大5件までです。</li>
+          <li>投稿できるのは、決まった人だけです。投稿は最大5件までです。</li>
         </ul>
       </details>
 
@@ -63,6 +65,26 @@
           <li>ニックネーム・職業・リーダーとの関係・メッセージ・アイコンを登録できます。ニックネームだけが必須です。</li>
           <li>アイコンは、Icons8で選んだPNGの画像URLを貼り付けます。</li>
           <li>パスワードの変更も、プロフィール画面からできます。</li>
+        </ul>
+      </details>
+
+      <details class="about-details">
+        <summary>文章の書き方（Markdown）</summary>
+        <ul class="about-list">
+          <li>お題・コメント・ひとりごと・プロフィールのメッセージは、Markdownで書けます。入力欄の下の「プレビュー」で、仕上がりを確認できます。</li>
+          <li><code>**太字**</code>、<code>*斜体*</code>、<code>~~取り消し線~~</code></li>
+          <li><code># 見出し</code>、<code>## 小見出し</code>（行の先頭に書きます）</li>
+          <li><code>- 項目</code>（箇条書き）、<code>1. 項目</code>（番号つき）</li>
+          <li><code>&gt; 引用</code>、<code>`コード`</code>、<code>[表示する文字](https://...)</code>（リンク）</li>
+          <li>画像は表示できません。</li>
+        </ul>
+      </details>
+
+      <details class="about-details">
+        <summary>表示設定（ダークモード）</summary>
+        <ul class="about-list">
+          <li>マイページの「表示設定」で、ライト・ダーク・端末に合わせる、を切り替えられます。</li>
+          <li>設定は、使っている端末のブラウザごとに保存されます。</li>
         </ul>
       </details>
 
@@ -117,13 +139,13 @@
     // ★ 更新するときは、ここだけ書き換えてください
     // ============================================================
     const INFO = {
-      version: 'v0.5.0',
-      dbUsedMb: 28,                  // 使用中の容量（MB）
+      version: 'v0.4.0',
+      dbUsedMb: 27,                  // 使用中の容量（MB）
       dbLimitMb: 500,                // 無料枠の上限（MB）
-      usageUpdated: '2026年12月13日', // 容量を確認した日
+      usageUpdated: '2026年12月6日', // 容量を確認した日
       changelog: [
         {
-          version: 'v0.5.0',
+          version: 'v0.4.0',
           date: '2026年12月',
           notes: [
             'メールアドレスとパスワードでのログイン・新規登録',

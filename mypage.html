@@ -4,7 +4,8 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>マイページ</title>
-  <link rel="stylesheet" href="style.css?v=5" />
+  <link rel="stylesheet" href="style.css?v=10" />
+  <script src="theme.js"></script>
 </head>
 <body>
   <div class="container">
@@ -50,6 +51,16 @@
       </a>
     </div>
 
+    <div class="card theme-card">
+      <h2>🎨 表示設定</h2>
+      <div class="segmented" id="theme-segmented" role="radiogroup" aria-label="テーマ">
+        <button type="button" class="segmented-btn" data-mode="light" role="radio">☀️ ライト</button>
+        <button type="button" class="segmented-btn" data-mode="dark" role="radio">🌙 ダーク</button>
+        <button type="button" class="segmented-btn" data-mode="auto" role="radio">📱 端末に合わせる</button>
+      </div>
+      <p class="theme-note">この設定は、この端末のブラウザに保存されます。</p>
+    </div>
+
     <button type="button" id="logout-btn" class="btn-outline">ログアウト</button>
   </div>
 
@@ -59,6 +70,24 @@
     import { requireLogin, logout } from './auth.js';
     requireLogin();
     document.getElementById('logout-btn').addEventListener('click', logout);
+
+    // テーマの切り替え
+    const seg = document.getElementById('theme-segmented');
+    const markActive = () => {
+      const mode = window.getThemeMode?.() || 'light';
+      seg.querySelectorAll('[data-mode]').forEach((b) => {
+        const on = b.dataset.mode === mode;
+        b.classList.toggle('is-active', on);
+        b.setAttribute('aria-checked', String(on));
+      });
+    };
+    seg.addEventListener('click', (e) => {
+      const b = e.target.closest('[data-mode]');
+      if (!b) return;
+      window.setTheme?.(b.dataset.mode);
+      markActive();
+    });
+    markActive();
   </script>
 </body>
 </html>

@@ -4,7 +4,8 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>ホーム</title>
-  <link rel="stylesheet" href="style.css?v=8" />
+  <link rel="stylesheet" href="style.css?v=10" />
+  <script src="theme.js"></script>
 </head>
 <body>
   <div class="container">
@@ -28,6 +29,7 @@
   <script type="module">
     import { supabase, requireLogin } from './auth.js';
     import { showToast } from './ui.js';
+    import { markdownToPlain } from './markdown.js';
     await requireLogin();
 
     const listEl = document.getElementById('notification-list');
@@ -70,7 +72,7 @@
         const isUnread = !n.read_at;
         const actor = n.question_comments?.author_name || '匿名';
         const title = n.questions?.title || '無題のお題';
-        const content = n.question_comments?.content || '';
+        const content = markdownToPlain(n.question_comments?.content || '');
         const snippet = content.length > 60 ? content.slice(0, 60) + '…' : content;
         return `
           <a class="notice-item${isUnread ? ' is-unread' : ''}"
