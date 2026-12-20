@@ -47,6 +47,7 @@
   </div>
 
   <script type="module" src="tabbar.js"></script>
+  <script type="module" src="scrollnav.js"></script>
   <script type="module">
     import { supabase, requireLogin, setupNameToggle } from './auth.js';
     import { showToast } from './ui.js';
@@ -444,6 +445,7 @@
         if (!r.ok) showToast('コメントは投稿しましたが、投票を作成できませんでした');
       }
       pollEditor.reset();
+      isNameShown.reset();
 
       contentInput.value = '';
       contentInput.dispatchEvent(new Event('input'));

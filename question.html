@@ -15,7 +15,7 @@
 
     <div class="card">
       <div class="section-header">
-        <h2>📮 質問箱</h2>
+        <h2>お題一覧</h2>
         <button type="button" id="toggle-create-btn" class="plus-btn"
           aria-label="新しいお題を追加" title="新しいお題を追加">＋</button>
       </div>
@@ -67,6 +67,7 @@
   </div>
 
   <script type="module" src="tabbar.js"></script>
+  <script type="module" src="scrollnav.js"></script>
   <script type="module">
     import { supabase, requireLogin, setupNameToggle } from './auth.js';
     import { showToast } from './ui.js';
@@ -268,6 +269,7 @@
         if (!r.ok) showToast('お題は作成しましたが、投票を作成できませんでした');
       }
       pollEditor.reset();
+      isNameShown.reset();
 
       titleInput.value = '';
       tagSelect.value = '';
